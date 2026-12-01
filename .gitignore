@@ -1,0 +1,6 @@
+node_modules
+dist
+# відкриті тексти глав і коди живуть тільки локально
+content/
+.DS_Store
+.playwright-mcp
