@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ORDINALS, inline, tidy, unfold } from '../lib/text.js'
+import { ORDINALS, flowBlocks, inline, tidy, unfold } from '../lib/text.js'
+import Choice from './Choice.jsx'
+import StoryImage from './StoryImage.jsx'
 
 function Para({ block, first }) {
   const isNote = /^«.*»$/.test(block.x)
@@ -10,67 +12,71 @@ function Para({ block, first }) {
   )
 }
 
-function Ask({ choice, onPick }) {
+function Picked({ label, id }) {
   return (
-    <div className="my-7 fade-up" data-no-turn>
-      <p className="text-center text-[0.7rem] tracking-[0.3em] uppercase text-ember">Вибір Карвен</p>
-      <p className="mt-1.5 text-center font-display text-[1.6rem] leading-tight text-ink">{tidy(choice.prompt)}</p>
-      <div className="mt-5 grid gap-3">
-        {choice.options.map((o) => (
-          <button
-            key={o.id}
-            type="button"
-            onClick={() => onPick(choice.id, o.id)}
-            className="rounded-2xl border border-ember/40 bg-white/70 px-5 py-4 text-center text-[1.05rem] text-ink shadow-[0_2px_10px_rgba(194,84,45,0.07)] transition active:scale-[0.98] active:bg-ember-soft/60 hover:border-ember"
-          >
-            {tidy(o.label)}
-          </button>
-        ))}
-      </div>
-    </div>
-  )
-}
-
-function Picked({ label }) {
-  return (
-    <p className="!my-6 flex items-center gap-3 !text-[0.78rem] tracking-[0.2em] uppercase text-ember/80 select-none">
-      <span className="h-px flex-1 bg-ember-soft" />
-      {tidy(label)}
-      <span className="h-px flex-1 bg-ember-soft" />
+    <p data-picked={id} tabIndex={-1} className="reader-picked select-none">
+      <span>{tidy(label)}</span>
     </p>
   )
 }
 
-export default function Reader({ storyId, chapter, state, patch, onExit, onFinale }) {
+export default function Reader({ storyId, chapter, state, patch, onExit, onFinale, branches = [], onBranch }) {
   const total = chapter.pages.length
   const n = chapter.number
   const slot = `${storyId}:${n}`
   const [page, setPage] = useState(() => Math.min(state.pos[slot] ?? 0, total - 1))
   const [nudge, setNudge] = useState(false)
   const [more, setMore] = useState(false)
+  const [canUp, setCanUp] = useState(false)
+  const [choicePage, setChoicePage] = useState(null)
+  const returnTo = useRef(null)
   const scroller = useRef(null)
   const lastTurn = useRef(0)
+  const landAtEnd = useRef(false) // прийшли назад прокруткою: показуємо кінець попередньої сторінки
+  const wheel = useRef({ sum: 0, at: 0, edge: 0 })
+  const [hover, setHover] = useState(0) // -1 курсор у зоні «назад», 1 у зоні «далі»
 
-  const { items, pending } = useMemo(() => unfold(chapter.pages[page], state.choices), [chapter, page, state.choices])
+  const { items, pending } = useMemo(() => unfold(flowBlocks(chapter.pages[page]), state.choices), [chapter, page, state.choices])
+  const resolveImage = (image) => image && ({ ...image, src: chapter.images?.[image.id] ?? image.src })
+  const background = resolveImage(chapter.backgrounds?.[page])
+  const readingItems = items.filter((item) => item.t !== 'scene')
+  const question = items.find((item) => item.t === 'ask')?.choice
+  const hasContext = readingItems[0]?.t !== 'ask'
+  const showChoice = pending && (choicePage === page || !hasContext)
   const isLast = page === total - 1
   const isFinalChapter = Boolean(chapter.finale)
-  const label = `Глава ${ORDINALS[n - 1] ?? n}`
+  const label = chapter.side ? 'Побічна стежка' : `Глава ${ORDINALS[n - 1] ?? n}`
 
   // памʼятаємо, де зупинилась
   useEffect(() => {
     patch((s) => ({
       pos: { ...s.pos, [slot]: page },
+      ...(chapter.side ? {} : { lastRead: { ...s.lastRead, [storyId]: n } }),
       ...(page === total - 1 && !pending ? { done: { ...s.done, [slot]: true } } : {}),
     }))
   }, [page, pending, slot, total, patch])
 
   useLayoutEffect(() => {
-    scroller.current?.scrollTo(0, 0)
-  }, [page])
+    const el = scroller.current
+    const picked = returnTo.current && Array.from(el?.querySelectorAll('[data-picked]') ?? [])
+      .find((node) => node.dataset.picked === returnTo.current)
+    if (picked) {
+      picked.scrollIntoView({ block: 'start' })
+      picked.focus({ preventScroll: true })
+    } else if (landAtEnd.current && el) {
+      el.scrollTop = el.scrollHeight
+    } else {
+      el?.scrollTo(0, 0)
+    }
+    landAtEnd.current = false
+    returnTo.current = null
+  }, [page, showChoice])
 
   const measure = useCallback(() => {
     const el = scroller.current
-    if (el) setMore(el.scrollHeight - el.scrollTop - el.clientHeight > 12)
+    if (!el) return
+    setMore(el.scrollHeight - el.scrollTop - el.clientHeight > 12)
+    setCanUp(el.scrollTop > 12)
   }, [])
   useEffect(() => {
     measure()
@@ -80,7 +86,7 @@ export default function Reader({ storyId, chapter, state, patch, onExit, onFinal
       clearTimeout(t)
       window.removeEventListener('resize', measure)
     }
-  }, [measure, page, items.length])
+  }, [measure, page, items.length, showChoice])
 
   const turn = useCallback(
     (dir) => {
@@ -88,27 +94,41 @@ export default function Reader({ storyId, chapter, state, patch, onExit, onFinal
       if (!el) return
       lastTurn.current = Date.now()
       if (!state.hintSeen) patch(() => ({ hintSeen: true }))
+      if (showChoice) {
+        if (dir < 0 && hasContext) setChoicePage(null)
+        else if (dir < 0 && page > 0) {
+          setChoicePage(null)
+          setPage((p) => p - 1)
+        } else {
+          setNudge(true)
+          setTimeout(() => setNudge(false), 450)
+        }
+        return
+      }
       const step = el.clientHeight * 0.8
       if (dir > 0) {
         if (el.scrollHeight - el.scrollTop - el.clientHeight > 12) {
           el.scrollBy({ top: step, behavior: 'smooth' })
         } else if (pending) {
-          setNudge(true)
-          setTimeout(() => setNudge(false), 450)
+          setChoicePage(page)
         } else if (!isLast) {
+          setChoicePage(null)
           setPage((p) => p + 1)
         }
       } else if (el.scrollTop > 12) {
         el.scrollBy({ top: -step, behavior: 'smooth' })
       } else if (page > 0) {
+        setChoicePage(null)
         setPage((p) => p - 1)
       }
     },
-    [pending, isLast, page, state.hintSeen, patch],
+    [pending, isLast, page, state.hintSeen, patch, showChoice, hasContext],
   )
 
   useEffect(() => {
     const onKey = (e) => {
+      if (e.target.closest?.('dialog')) return
+      if (e.key === ' ' && e.target.closest?.('button, a, input, textarea, select')) return
       if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') {
         e.preventDefault()
         turn(1)
@@ -122,6 +142,44 @@ export default function Reader({ storyId, chapter, state, patch, onExit, onFinal
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [turn, onExit])
+
+  // Прокрутка за край сторінки веде на сусідню: вгору на попередню, вниз на наступну.
+  function onWheel(e) {
+    const el = scroller.current
+    if (!el || showChoice || e.ctrlKey) return
+    const w = wheel.current
+    const now = Date.now()
+    if (now - w.at < 700) return
+    const atTop = el.scrollTop <= 1
+    const atEnd = el.scrollHeight - el.scrollTop - el.clientHeight <= 1
+    if ((e.deltaY < 0 && atTop) || (e.deltaY > 0 && atEnd)) {
+      // щойно докрутила до краю: це ще та сама прокрутка, сторінку не гортаємо
+      if (!w.edge) w.edge = now
+      if (now - w.edge < 300) return
+      w.sum += e.deltaY
+      if (Math.abs(w.sum) < 160) return
+      w.sum = 0
+      w.edge = 0
+      w.at = now
+      // інерція коліщатка не має одразу прокрутити нову сторінку
+      el.style.overflowY = 'hidden'
+      setTimeout(() => {
+        el.style.overflowY = ''
+      }, 500)
+      if (e.deltaY < 0) {
+        if (page > 0) {
+          landAtEnd.current = true
+          setChoicePage(null)
+          setPage((p) => p - 1)
+        }
+      } else {
+        turn(1)
+      }
+    } else {
+      w.sum = 0
+      w.edge = 0
+    }
+  }
 
   function onTap(e) {
     if (e.target.closest('button, a, [data-no-turn]')) return
@@ -137,15 +195,17 @@ export default function Reader({ storyId, chapter, state, patch, onExit, onFinal
       lastTurn.current = Date.now()
       return
     }
+    returnTo.current = id
+    setChoicePage(null)
     patch((s) => ({ choices: { ...s.choices, [id]: opt } }))
   }
 
   let firstPara = page === 0
   return (
-    <div className="h-screen-safe flex flex-col bg-paper">
-      <header className="shrink-0 px-4 pt-3 pb-2">
-        <div className="mx-auto max-w-xl flex items-center gap-3 text-muted">
-          <button type="button" onClick={onExit} aria-label="До вогнища" className="-ml-2 p-2 text-xl leading-none">
+    <div className="reader-screen h-screen-safe flex flex-col bg-paper" style={background?.src ? { '--reader-background': `url("${background.src}")` } : undefined}>
+      <header className="reader-header shrink-0">
+        <div className="reader-header-inner flex items-center gap-3 text-muted">
+          <button type="button" onClick={showChoice && hasContext ? () => setChoicePage(null) : onExit} aria-label={showChoice && hasContext ? 'До тексту' : 'До вогнища'} className="-ml-2 p-2 text-xl leading-none">
             ←
           </button>
           <p className="flex-1 truncate text-center text-[0.7rem] tracking-[0.24em] uppercase">
@@ -155,7 +215,7 @@ export default function Reader({ storyId, chapter, state, patch, onExit, onFinal
             {page + 1}/{total}
           </p>
         </div>
-        <div className="mx-auto max-w-xl mt-1.5 flex gap-1" aria-hidden>
+        <div className="reader-header-inner mt-1.5 flex gap-1" aria-hidden>
           {chapter.pages.map((_, i) => (
             <span
               key={i}
@@ -170,11 +230,22 @@ export default function Reader({ storyId, chapter, state, patch, onExit, onFinal
           ref={scroller}
           onClick={onTap}
           onScroll={measure}
-          className="absolute inset-0 overflow-y-auto overscroll-contain no-scrollbar px-6 select-none sm:select-text"
+          onWheel={onWheel}
+          onPointerMove={(e) => {
+            if (e.pointerType !== 'mouse') return
+            if (e.target.closest('button, a, [data-no-turn]')) return setHover(0)
+            const box = e.currentTarget.getBoundingClientRect()
+            setHover((e.clientX - box.left) / box.width < 0.28 ? -1 : 1)
+          }}
+          onPointerLeave={() => setHover(0)}
+          className={`absolute inset-0 overflow-y-auto overscroll-contain no-scrollbar select-none sm:select-text ${showChoice ? '' : 'px-6'}`}
         >
-          <article key={page} className={`prose-story mx-auto max-w-xl pt-5 pb-24 fade-in ${nudge ? 'shake' : ''}`}>
+          {showChoice ? (
+            <Choice choice={{ ...question, image: resolveImage(question.image) }} onPick={pick} nudge={nudge} />
+          ) : (
+          <article key={page} className={`prose-story reader-book mx-auto fade-in ${nudge ? 'shake' : ''}`}>
             {page === 0 && (
-              <div className="mb-8 mt-4 text-center">
+              <div className="reader-chapter-heading text-center">
                 <p className="font-display text-sm tracking-[0.3em] uppercase text-ember">{label}</p>
                 <h1 className="font-display font-semibold text-[2.3rem] leading-[1.05] mt-2 text-balance">
                   {tidy(chapter.title)}
@@ -184,38 +255,81 @@ export default function Reader({ storyId, chapter, state, patch, onExit, onFinal
             )}
 
             {items.map((b, i) => {
-              if (b.t === 'ask') return <Ask key={`ask-${b.choice.id}`} choice={b.choice} onPick={pick} />
-              if (b.t === 'picked') return <Picked key={`picked-${b.id}`} label={b.label} />
+              if (b.t === 'scene') return <StoryImage key={`scene-${i}`} image={resolveImage(b.image)} layout={b.layout} onLoad={measure} />
+              if (b.t === 'ask') return (
+                <div key={`ask-${b.choice.id}`} className="reader-choice-entry text-center" data-no-turn>
+                  <button type="button" className="choice-enter" onClick={() => setChoicePage(page)}>Зробити вибір</button>
+                </div>
+              )
+              if (b.t === 'picked') return <Picked key={`picked-${b.id}`} id={b.id} label={b.label} />
               const first = firstPara
               firstPara = false
               return <Para key={i} block={b} first={first} />
             })}
 
             {isLast && !pending && (
-              <div className="mt-12 text-center fade-up" data-no-turn>
-                <span className="mx-auto block h-px w-14 bg-ember-soft" />
+              <div className="reader-ending reader-break text-center fade-up" data-no-turn>
+                <span className="reader-ending-mark" aria-hidden />
                 {chapter.ending && <p className="!mt-6 italic text-ink-soft !text-base">{tidy(chapter.ending)}</p>}
-                <button
-                  type="button"
-                  onClick={isFinalChapter ? onFinale : onExit}
-                  className="mt-4 rounded-2xl bg-ember px-7 py-3 text-white active:scale-[0.97] transition"
-                >
-                  {isFinalChapter ? 'Скласти слово' : 'До вогнища'}
-                </button>
+                {branches.length > 0 && (
+                  <div className="reader-branches">
+                    <p>Звідси відходить побічна стежка. Вона необовʼязкова.</p>
+                    {branches.map((branch) => (
+                      <button key={branch.id} type="button" onClick={() => onBranch(branch.id)}>
+                        <span aria-hidden>✦</span>{tidy(branch.title)}{branch.done ? ' · пройдено' : ''}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <span className="reader-ending-slab">
+                  <button type="button" onClick={isFinalChapter ? onFinale : onExit}>
+                    {isFinalChapter ? 'Скласти слово' : 'До вогнища'}
+                  </button>
+                </span>
               </div>
             )}
           </article>
+          )}
         </div>
 
-        <div
-          className={`pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-paper to-transparent transition-opacity duration-300 ${more ? 'opacity-100' : 'opacity-0'}`}
-        />
-        {!state.hintSeen && page === 0 && (
+        {!showChoice && <div className="reader-top-edge" aria-hidden />}
+        {!showChoice && <div className={`reader-top-shade ${canUp ? 'is-visible' : ''}`} aria-hidden />}
+
+        {/* підказки для миші, як на плеєрі: край екрана ледь світлішає і зʼявляється
+            тонка стрілка. Це не кнопки, вони лише показують, куди поведе клік. */}
+        {[-1, 1].map((dir) => {
+          const can = dir < 0 ? page > 0 || canUp || showChoice : !showChoice && !(isLast && !more)
+          const on = hover === dir && can
+          return (
+            <span
+              key={dir}
+              aria-hidden
+              className={`pointer-events-none absolute inset-y-0 flex w-28 items-center transition-opacity duration-300 ${
+                dir < 0 ? 'left-0 justify-start bg-gradient-to-r pl-5' : 'right-0 justify-end bg-gradient-to-l pr-5'
+              } from-ink/[0.06] to-transparent ${on ? 'opacity-100' : 'opacity-0'}`}
+            >
+              <svg
+                viewBox="0 0 24 64"
+                className={`h-16 w-6 text-ink/35 transition-transform duration-300 ${on ? '' : dir < 0 ? 'translate-x-2' : '-translate-x-2'}`}
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d={dir < 0 ? 'M19 6L5 32l14 26' : 'M5 6l14 26L5 58'} />
+              </svg>
+            </span>
+          )
+        })}
+
+        {!state.hintSeen && page === 0 && !showChoice && (
           <p className="pointer-events-none absolute inset-x-0 bottom-4 mx-auto w-fit rounded-full bg-paper/90 px-4 py-1.5 text-center text-xs text-muted shadow-sm fade-in">
-            торкнись екрана, щоб гортати
+            торкнись праворуч, щоб гортати далі, ліворуч — назад
           </p>
         )}
       </div>
+
     </div>
   )
 }

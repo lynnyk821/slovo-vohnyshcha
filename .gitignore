@@ -4,3 +4,4 @@ dist
 content/
 .DS_Store
 .playwright-mcp
+src/data/dev-unlock.json

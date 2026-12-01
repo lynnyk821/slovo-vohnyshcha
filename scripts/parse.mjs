@@ -1,5 +1,10 @@
 // Формат глави (content/N.md):
 //
+// Побічна глава лежить у файлі side-<id>.md і в шапці замість number має:
+//   side: a1               (ідентифікатор, він же в адресі й у сховищі)
+//   after: 2               (після якої основної глави відкривається)
+//   needs: a1              (необов'язково: спершу треба дочитати іншу побічну)
+//
 // ---
 // number: 1
 // title: Назва
@@ -12,7 +17,14 @@
 //
 // ===                    (новий екран)
 //
+// [background images/place.webp] Опис місця (один раз на початку екрана)
+//
+// [scene right images/place.webp] Обтікання праворуч (також типово без right)
+// [scene left images/place.webp] Обтікання ліворуч
+// [scene wide images/place.webp] Ілюстрація між абзацами на всю ширину
+//
 // [choice tone] Питання вибору
+// [image images/scene.webp] Опис ілюстрації (необов'язково, перед варіантами)
 // [option kind] Підпис кнопки
 // Текст варіанту.
 // [option sharp] Інший підпис
@@ -31,19 +43,28 @@ export function parseChapter(src, file = '') {
     const i = line.indexOf(':')
     if (i > 0) meta[line.slice(0, i).trim()] = line.slice(i + 1).trim()
   }
-  const number = Number(meta.number)
+  const side = meta.side || null
+  if (side && !/^[a-z0-9-]+$/.test(side)) throw new Error(`${file}: side має бути з малих латинських літер і цифр`)
+  if (side && !Number(meta.after)) throw new Error(`${file}: побічній главі потрібен after`)
+  const number = side || Number(meta.number)
   if (!number) throw new Error(`${file}: у шапці немає number`)
 
-  const pages = m[2]
+  const parsedPages = m[2]
     .split(/^===\s*$/m)
     .map((p, i) => parseBlocks(p, `${file}, екран ${i + 1}`))
     .filter((p) => p.length)
+  const backgrounds = parsedPages.map((blocks) => blocks.find((block) => block.t === 'background')?.image ?? null)
+  const pages = parsedPages.map((blocks) => blocks.filter((block) => block.t !== 'background'))
+  if (pages.some((blocks) => !blocks.length)) throw new Error(`${file}: екран із фоном потребує тексту`)
 
   return {
     number,
+    ...(side ? { side: true, after: Number(meta.after), ...(meta.needs ? { needs: meta.needs } : {}) } : {}),
     title: meta.title || '',
     ending: meta.ending || '',
     draft: meta.draft === 'true',
+    ...(meta.cover ? { cover: { file: meta.cover, alt: meta.coverAlt || meta.title || 'Ілюстрація глави' } } : {}),
+    ...(backgrounds.some(Boolean) ? { backgrounds } : {}),
     pages,
   }
 }
@@ -66,12 +87,29 @@ function parseBlocks(text, where) {
     let mm
     if (!line) {
       flush()
+    } else if ((mm = line.match(/^\[background\s+([^\]]+)\]\s*(.*)$/))) {
+      flush()
+      if (choice || cond || root.length) throw new Error(`${where}: [background] має бути один раз на початку екрана`)
+      if (!mm[2]) throw new Error(`${where}: фон потребує опису`)
+      root.push({ t: 'background', image: { file: mm[1].trim(), alt: mm[2] } })
+    } else if ((mm = line.match(/^\[scene(?:\s+(left|right|wide))?\s+([^\]]+)\]\s*(.*)$/))) {
+      flush()
+      if (choice || cond) throw new Error(`${where}: [scene] усередині іншого блоку`)
+      if (!mm[3]) throw new Error(`${where}: ілюстрація потребує опису`)
+      root.push({ t: 'scene', layout: mm[1] || 'right', image: { file: mm[2].trim(), alt: mm[3] } })
     } else if ((mm = line.match(/^\[choice\s+([\w-]+)\]\s*(.*)$/))) {
       flush()
       if (choice || cond) throw new Error(`${where}: [choice] усередині іншого блоку`)
       choice = { t: 'choice', id: mm[1], prompt: mm[2], options: [] }
       root.push(choice)
       target = null
+    } else if ((mm = line.match(/^\[image\s+([^\]]+)\]\s*(.*)$/))) {
+      flush()
+      if (!choice || choice.options.length || choice.image) {
+        throw new Error(`${where}: [image] має бути один раз між [choice] і першим [option]`)
+      }
+      if (!mm[2]) throw new Error(`${where}: ілюстрація потребує опису`)
+      choice.image = { file: mm[1].trim(), alt: mm[2] }
     } else if ((mm = line.match(/^\[option\s+([\w-]+)\]\s*(.*)$/))) {
       flush()
       if (!choice) throw new Error(`${where}: [option] поза [choice]`)

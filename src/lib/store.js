@@ -1,7 +1,7 @@
 // Усе, що памʼятає браузер: ключі відкритих глав, вибори, де зупинилась.
 const KEY = 'slovo-vohnyshcha:v1'
 
-const empty = () => ({ keys: {}, choices: {}, pos: {}, done: {}, hintSeen: false })
+const empty = () => ({ keys: {}, choices: {}, pos: {}, done: {}, lastRead: {}, hintSeen: false })
 
 // Раніше історія була одна, і ключі були просто номерами глав.
 function migrate(state) {

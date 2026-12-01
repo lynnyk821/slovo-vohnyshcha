@@ -51,6 +51,16 @@ export async function combineKeys(keys) {
   return new Uint8Array(await crypto.subtle.digest('SHA-256', all))
 }
 
+// Ключ побічної глави: з ключа основної глави, після якої вона відкривається.
+// Окремого коду їй не треба.
+export async function sideKey(parentKey, id) {
+  const tag = te.encode(`side:${id}`)
+  const all = new Uint8Array(parentKey.length + tag.length)
+  all.set(parentKey)
+  all.set(tag, parentKey.length)
+  return new Uint8Array(await crypto.subtle.digest('SHA-256', all))
+}
+
 async function aesKey(keyBytes, usage) {
   return crypto.subtle.importKey('raw', keyBytes, 'AES-GCM', false, [usage])
 }

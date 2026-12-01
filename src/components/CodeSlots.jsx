@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { GLYPHS } from './Stone.jsx'
 import { normalizeCode } from '../lib/crypto.js'
+import CarvedLetter from './CarvedLetter.jsx'
 
 const LENGTH = 8
 
@@ -11,10 +12,10 @@ export default function CodeSlots({ onSubmit, busy, status, stamp }) {
   const [focused, setFocused] = useState(false)
   const input = useRef(null)
 
-  // після відповіді каменя комірки очищаються
+  // Після відповіді комірки очищаються.
   useEffect(() => {
     if (!status) return
-    const t = setTimeout(() => setCode(''), status === 'bad' ? 650 : 250)
+    const t = setTimeout(() => setCode(''), status === 'bad' ? 650 : 800)
     if (status !== 'bad') input.current?.blur()
     return () => clearTimeout(t)
   }, [status, stamp])
@@ -26,32 +27,31 @@ export default function CodeSlots({ onSubmit, busy, status, stamp }) {
     if (next.length === LENGTH && next !== code) onSubmit(next)
   }
 
-  const tone = status === 'bad' ? 'text-ember-deep' : 'text-ink'
-
   return (
+    <div className={`rune-tablet mx-auto w-fit ${status === 'bad' ? 'shake' : ''}`}>
     <form
       onSubmit={(e) => {
         e.preventDefault()
         if (!busy && code.length >= 4) onSubmit(code)
       }}
-      className={`relative mx-auto w-fit ${status === 'bad' ? 'shake' : ''}`}
+      className="rune-code relative"
     >
-      <div className="flex items-end gap-[5px]" aria-hidden>
+      <div className="flex items-end gap-[6px]" aria-hidden>
         {Array.from({ length: LENGTH }, (_, i) => {
           const ch = code[i]
           const active = focused && !busy && i === Math.min(code.length, LENGTH - 1)
           return (
             <span
               key={i}
-              className={`relative grid h-10 w-[1.85rem] place-items-center rounded-[5px] border-b-2 bg-paper-deep/70 shadow-[inset_0_1px_2px_rgba(90,70,40,0.10)] transition-colors duration-300 ${
-                ch ? 'border-ember' : active ? 'border-ember/70' : 'border-line'
-              } ${busy ? 'slot-listen' : ''}`}
+              data-active={active}
+              data-filled={Boolean(ch)}
+              className={`rune-slot ${busy ? 'slot-listen' : ''}`}
               style={busy ? { animationDelay: `${i * 70}ms` } : undefined}
             >
               {ch ? (
-                <span className={`font-display font-semibold text-[1.45rem] leading-none ${tone}`}>{ch}</span>
+                <CarvedLetter key={ch} value={ch} bad={status === 'bad'} />
               ) : (
-                <svg viewBox="-1 -1 10 16" className={`h-4 ${active ? 'text-ember/60 caret-blink' : 'text-frost-deep/70'}`} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                <svg viewBox="-2 -2 12 18" className="rune-placeholder h-7" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="butt" strokeLinejoin="miter">
                   <path d={GLYPHS[(i * 3 + 1) % GLYPHS.length]} />
                 </svg>
               )}
@@ -61,6 +61,7 @@ export default function CodeSlots({ onSubmit, busy, status, stamp }) {
       </div>
       {/* справжнє поле лежить поверх комірок і невидиме */}
       <input
+        id="chapter-code"
         ref={input}
         value={code}
         onChange={change}
@@ -76,5 +77,6 @@ export default function CodeSlots({ onSubmit, busy, status, stamp }) {
         className="absolute inset-0 h-full w-full cursor-text opacity-0 text-base"
       />
     </form>
+    </div>
   )
 }

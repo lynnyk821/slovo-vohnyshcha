@@ -1,127 +1,108 @@
-// Камінь вогнища: чотири чверті, на кожній вісім знаків.
-// Відкрита чверть горить, закрита лежить під памороззю.
-import { HUES } from '../lib/palette.js'
+import { useId } from 'react'
+import { STONE } from '../lib/palette.js'
 
 const C = 110
-const R_OUT = 96
-const R_IN = 30
-const GAP = 3.2
-
-export const GLYPHS = [
-  'M1 0V14M1 1L7 4M1 6L7 9',
-  'M1 14V0L7 5V14',
-  'M2 0V14M2 3L7 7L2 11',
-  'M1 0V14M1 0L7 4L1 8L7 14',
-  'M6 0L1 7L6 14',
-  'M0 0L8 14M8 0L0 14',
-  'M4 0V14M0 4L4 0L8 4',
-  'M1 0V14M7 0V14M1 3L7 8',
-  'M4 0V14M0 3L8 9',
-  'M0 14L4 0L8 14M2 8H6',
-]
-
-// Вісім знаків чверті з номером n (від 1): ті самі, що висічені на камені.
-export const glyphsFor = (n) => Array.from({ length: 8 }, (_, k) => GLYPHS[((n - 1) * 3 + k) % GLYPHS.length])
-
-// Чверті за годинниковою стрілкою, перша зверху зліва.
+const R_IN = 27
 const STARTS = [180, 270, 0, 90]
-
 const rad = (deg) => (deg * Math.PI) / 180
 const pt = (r, deg) => [C + r * Math.cos(rad(deg)), C + r * Math.sin(rad(deg))]
 
+// Кутові знаки, спільні для каменю, стежки й поля введення.
+export const GLYPHS = [
+  'M4 0V14M4 1L0 5M4 1L8 5M4 8L0 12M4 8L8 12',
+  'M4 0V14M0 4L4 8L8 4M0 10L4 14L8 10',
+  'M4 0L0 5L4 10L8 5ZM4 10V14',
+  'M4 0V14M0 1L4 5L8 1M0 8L4 4L8 8',
+  'M0 0L8 7L0 14M8 0L0 7L8 14',
+  'M4 0V14M0 4L4 0L8 4M0 11L4 7L8 11',
+  'M0 0V14M8 0V14M0 2L8 8M0 8L8 14',
+  'M4 0L0 4L4 8L8 4ZM4 8L0 12M4 8L8 12M4 8V14',
+  'M4 0V14M0 3L4 7L8 3M0 7L4 11L8 7',
+  'M0 2L4 6L8 2M0 8L4 12L8 8M4 0V14',
+]
+
+export const glyphsFor = (n) => Array.from({ length: 8 }, (_, k) => GLYPHS[((n - 1) * 3 + k) % GLYPHS.length])
+export const HEART_RUNE = 'M110 94V126M110 96L99 106L110 116L121 106ZM100 117L110 126L120 117'
+
 function sector(start) {
-  const end = start + 90
+  const outer = [92, 96, 93, 97, 94, 95, 92].map((r, i) => pt(r, start + i * 15))
   const [x1, y1] = pt(R_IN, start)
-  const [x2, y2] = pt(R_OUT, start)
-  const [x3, y3] = pt(R_OUT, end)
-  const [x4, y4] = pt(R_IN, end)
-  return `M${x1} ${y1}L${x2} ${y2}A${R_OUT} ${R_OUT} 0 0 1 ${x3} ${y3}L${x4} ${y4}A${R_IN} ${R_IN} 0 0 0 ${x1} ${y1}Z`
+  const [x2, y2] = pt(R_IN, start + 90)
+  return `M${x1} ${y1}${outer.map(([x, y]) => `L${x} ${y}`).join('')}L${x2} ${y2}A${R_IN} ${R_IN} 0 0 0 ${x1} ${y1}Z`
 }
 
-export default function Stone({ lit, finalOpen, justLit, onPick }) {
+function activate(event, action) {
+  if (event.key === 'Enter' || event.key === ' ') {
+    event.preventDefault()
+    action()
+  }
+}
+
+export default function Stone({ lit, finalOpen, justLit, onPick, sealed = false }) {
+  const id = useId().replace(/:/g, '')
+  const url = (name) => `url(#${id}-${name})`
+
   return (
-    <svg viewBox="0 0 220 220" className="w-full h-full overflow-visible" role="img" aria-label="Камінь вогнища">
+    <svg viewBox="0 0 220 220" className="stone-emblem w-full h-full overflow-visible" role="group" aria-label={sealed ? 'Запечатана історія' : 'Камінь вогнища'}>
       <defs>
-        {HUES.map((h) => (
-          <radialGradient key={h.name} id={`lit-${h.name}`} cx="50%" cy="50%" r="50%" gradientUnits="userSpaceOnUse" fx={C} fy={C}>
-            <stop offset="0.2" stopColor={h.glow} />
-            <stop offset="0.65" stopColor={h.mid} />
-            <stop offset="1" stopColor={h.deep} />
-          </radialGradient>
-        ))}
-        <radialGradient id="cold" cx="50%" cy="50%" r="50%" gradientUnits="userSpaceOnUse" fx={C} fy={C}>
-          <stop offset="0.2" stopColor="#f1f3f2" />
-          <stop offset="1" stopColor="#d5dee2" />
-        </radialGradient>
-        <filter id="chisel" x="-10%" y="-10%" width="120%" height="120%">
-          <feTurbulence type="fractalNoise" baseFrequency="0.045" numOctaves="2" seed="7" result="n" />
-          <feDisplacementMap in="SourceGraphic" in2="n" scale="5" />
+        <linearGradient id={`${id}-stone`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor={STONE.light} />
+          <stop offset="0.45" stopColor={STONE.face} />
+          <stop offset="1" stopColor={STONE.dark} />
+        </linearGradient>
+        <filter id={`${id}-rough`} x="-8%" y="-8%" width="116%" height="116%">
+          <feTurbulence type="fractalNoise" baseFrequency="0.08" numOctaves="3" seed="7" result="noise" />
+          <feDisplacementMap in="SourceGraphic" in2="noise" scale="2.3" />
         </filter>
-        <filter id="halo" x="-40%" y="-40%" width="180%" height="180%">
-          <feGaussianBlur stdDeviation="9" />
+        <filter id={`${id}-grain`} x="0" y="0" width="100%" height="100%">
+          <feTurbulence type="fractalNoise" baseFrequency="0.6" numOctaves="3" seed="17" />
+          <feColorMatrix type="saturate" values="0" />
+          <feComposite in2="SourceGraphic" operator="in" />
+          <feBlend in2="SourceGraphic" mode="soft-light" />
+        </filter>
+        <filter id={`${id}-glow`} x="-60%" y="-60%" width="220%" height="220%">
+          <feGaussianBlur stdDeviation="1.7" />
         </filter>
       </defs>
 
-      {lit.some(Boolean) && (
-        <g filter="url(#halo)" opacity="0.55">
-          {STARTS.map((s, i) => lit[i] && <path key={i} d={sector(s)} fill={HUES[i].halo} />)}
-        </g>
-      )}
-
+      <ellipse cx="110" cy="207" rx="65" ry="4" fill={STONE.dark} opacity="0.12" />
       {STARTS.map((start, i) => {
-        const on = lit[i]
-        const hue = HUES[i]
+        const on = !sealed && lit[i]
         const mid = start + 45
-        const dx = GAP * Math.cos(rad(mid))
-        const dy = GAP * Math.sin(rad(mid))
+        const action = () => onPick(i + 1)
         return (
-          <g
-            key={i}
-            transform={`translate(${dx} ${dy})`}
-            className={`${on ? 'cursor-pointer' : ''} ${justLit === i + 1 ? 'kindle' : ''}`}
-            onClick={on ? () => onPick(i + 1) : undefined}
-            style={{ transition: 'opacity .6s' }}
-          >
-            <path
-              d={sector(start)}
-              filter="url(#chisel)"
-              fill={on ? `url(#lit-${hue.name})` : 'url(#cold)'}
-              stroke={on ? hue.edge : '#bccad0'}
-              strokeWidth="1.2"
-              style={{ transition: 'fill .8s, stroke .8s' }}
-            />
-            {Array.from({ length: 8 }, (_, k) => {
-              const a = start + 11 + (k * 68) / 7
-              const [x, y] = pt(66, a)
+          <g key={i} transform={`translate(${2 * Math.cos(rad(mid))} ${2 * Math.sin(rad(mid))})`}
+            className={`stone-quarter ${on ? 'stone-quarter-active' : ''} ${justLit === i + 1 ? 'kindle' : ''}`}
+            role={on ? 'button' : undefined} tabIndex={on ? 0 : undefined}
+            aria-label={on ? `Відкрити главу ${i + 1}` : undefined}
+            onClick={on ? action : undefined} onKeyDown={on ? (event) => activate(event, action) : undefined}>
+            <path d={sector(start)} fill={STONE.cut} transform="translate(0 2)" />
+            <path className="stone-face" d={sector(start)} fill={url('stone')} stroke={STONE.edge} strokeWidth="0.7" filter={url('rough')} />
+            <path d={sector(start)} fill={STONE.face} filter={url('grain')} opacity="0.25" pointerEvents="none" />
+            <path d={`M${pt(86, start + 8).join(' ')}L${pt(77, start + 18).join(' ')}L${pt(80, start + 28).join(' ')}`}
+              fill="none" stroke={STONE.cut} strokeWidth="0.8" opacity="0.6" pointerEvents="none" />
+            {glyphsFor(i + 1).map((d, k) => {
+              const a = start + 11 + k * 68 / 7
+              const [x, y] = pt(65, a)
               return (
-                <path
-                  key={k}
-                  d={GLYPHS[(i * 3 + k) % GLYPHS.length]}
-                  transform={`translate(${x} ${y}) rotate(${a + 90}) scale(0.62) translate(-4 -7)`}
-                  fill="none"
-                  stroke={on ? hue.rune : '#b3c1c8'}
-                  strokeWidth="1.7"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  opacity={on ? 0.85 : 0.75}
-                />
+                <g key={k} transform={`translate(${x} ${y}) rotate(${a + 90}) scale(0.7) translate(-4 -7)`} fill="none" strokeLinejoin="miter" pointerEvents="none">
+                  <path d={d} stroke={STONE.cut} strokeWidth="3.4" />
+                  {on && <path d={d} stroke={STONE.glow} strokeWidth="3" filter={url('glow')} opacity="0.65" />}
+                  <path d={d} stroke={on ? STONE.lit : STONE.dormant} strokeWidth={on ? 1.5 : 1.1} opacity={on ? 1 : 0.6} />
+                </g>
               )
             })}
           </g>
         )
       })}
 
-      <g className={finalOpen ? 'cursor-pointer' : ''} onClick={finalOpen ? () => onPick(5) : undefined}>
-        <circle cx={C} cy={C} r={R_IN - 6} fill={finalOpen ? '#fff3dc' : '#faf6ee'} stroke={finalOpen ? '#e58a4e' : '#e4d9c6'} strokeWidth="1.2" />
-        {finalOpen && (
-          <g className="breathe">
-            <path
-              d="M110 94c2.6 7 10 10 10 19a10 10 0 0 1-20 0c0-4.6 2.4-7 4.6-10 .8 3 2.2 4.6 3.8 4.6.8-4.6-.8-8.4 1.6-13.6z"
-              fill="#c2542d"
-            />
-            <path d="M110 110c1.5 3 4.5 4.5 4.5 8a4.5 4.5 0 0 1-9 0c0-3 3-5 4.5-8z" fill="#f6c177" />
-          </g>
-        )}
+      <g className={`stone-heart ${finalOpen ? 'stone-quarter-active' : ''}`} role={finalOpen ? 'button' : undefined} tabIndex={finalOpen ? 0 : undefined}
+        aria-label={finalOpen ? 'Відкрити фінальну главу' : undefined} onClick={finalOpen ? () => onPick(5) : undefined}
+        onKeyDown={finalOpen ? (event) => activate(event, () => onPick(5)) : undefined}>
+        <path d="M94 91L110 86L126 92L132 110L124 128L108 133L91 125L86 108Z" fill={url('stone')} stroke={STONE.edge} strokeWidth="0.7" filter={url('rough')} />
+        <path d={HEART_RUNE} fill="none" stroke={STONE.cut} strokeWidth="3.5" />
+        {finalOpen && <path d={HEART_RUNE} fill="none" stroke={STONE.glow} strokeWidth="3" filter={url('glow')} />}
+        <path d={HEART_RUNE} fill="none" stroke={finalOpen ? STONE.lit : STONE.dormant} strokeWidth="1.2" opacity={finalOpen ? 1 : 0.4} />
       </g>
     </svg>
   )
