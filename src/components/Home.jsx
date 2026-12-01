@@ -51,8 +51,7 @@ export default function Home({ chapters, state, unlock, open, reset }) {
   return (
     <main className="min-h-screen-safe mx-auto max-w-md px-6 pt-10 pb-8 flex flex-col">
       <header className="text-center fade-in">
-        <p className="font-display text-[0.8rem] tracking-[0.34em] uppercase text-muted">Ярон і Карвен</p>
-        <h1 className="font-display font-semibold text-[2.9rem] leading-none mt-2 text-ink">Слово Вогнища</h1>
+        <h1 className="font-display font-semibold text-[2.9rem] leading-none text-ink">Слово Вогнища</h1>
       </header>
 
       <div className="mx-auto mt-7 w-[min(64vw,15rem)] aspect-square fade-in">
