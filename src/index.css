@@ -106,3 +106,15 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
+
+@keyframes slot-listen {
+  0%, 100% { background-color: color-mix(in srgb, var(--color-paper-deep) 70%, transparent); }
+  50% { background-color: var(--color-ember-soft); }
+}
+.slot-listen { animation: slot-listen 0.9s ease-in-out infinite; }
+
+@keyframes caret-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
+.caret-blink { animation: caret-blink 1.1s ease-in-out infinite; }
+
+.snap-shelf { scroll-snap-type: x mandatory; }
+.snap-shelf > * { scroll-snap-align: center; scroll-snap-stop: always; }

@@ -7,34 +7,39 @@ import Reader from './components/Reader.jsx'
 import Finale from './components/Finale.jsx'
 
 const salt = fromB64(vault.salt)
+const range = (count) => Array.from({ length: count }, (_, i) => i + 1)
 
 // Відкриває все, що можна відкрити збереженими ключами.
+// Ключі мають вигляд "історія:глава". Фінальна глава історії має номер count + 1.
 async function openAll(keys) {
   const chapters = {}
   const good = {}
-  for (const n of Object.keys(keys)) {
-    const blob = vault.chapters[n]
-    if (!blob) continue
-    const payload = await decryptJson(fromB64(keys[n]), blob)
-    if (payload) {
-      chapters[n] = payload
-      good[n] = keys[n]
+  for (const [sid, story] of Object.entries(vault.stories)) {
+    chapters[sid] = {}
+    for (const n of Object.keys(story.chapters)) {
+      const id = `${sid}:${n}`
+      if (!keys[id]) continue
+      const payload = await decryptJson(fromB64(keys[id]), story.chapters[n])
+      if (payload) {
+        chapters[sid][n] = payload
+        good[id] = keys[id]
+      }
     }
-  }
-  if (vault.final && [1, 2, 3, 4].every((n) => good[n])) {
-    const finalKey = await combineKeys([1, 2, 3, 4].map((n) => fromB64(good[n])))
-    const payload = await decryptJson(finalKey, vault.final)
-    if (payload) chapters[5] = payload
+    const all = range(story.count).map((n) => good[`${sid}:${n}`])
+    if (story.final && all.every(Boolean)) {
+      const payload = await decryptJson(await combineKeys(all.map(fromB64)), story.final)
+      if (payload) chapters[sid][story.count + 1] = payload
+    }
   }
   return { chapters, keys: good }
 }
 
 function parseRoute() {
-  const h = window.location.hash
-  const m = h.match(/^#\/g\/(\d)$/)
-  if (m) return { name: 'read', n: Number(m[1]) }
-  if (h === '#/final') return { name: 'final' }
-  return { name: 'home' }
+  const m = window.location.hash.match(/^#\/([\w-]+)(?:\/(\d+|final))?$/)
+  if (!m) return { name: 'home' }
+  if (!m[2]) return { name: 'home', sid: m[1] }
+  if (m[2] === 'final') return { name: 'final', sid: m[1] }
+  return { name: 'read', sid: m[1], n: Number(m[2]) }
 }
 
 export default function App() {
@@ -68,18 +73,21 @@ export default function App() {
     window.location.hash = hash
   }, [])
 
+  // Код не знає, від якої він історії: пробуємо всі замки.
   const unlock = useCallback(async (raw) => {
     const code = normalizeCode(raw)
     if (code.length < 4) return { status: 'bad' }
     const key = await deriveKey(code, salt, vault.iterations)
-    for (const n of Object.keys(vault.chapters)) {
-      if (!(await decryptJson(key, vault.chapters[n]))) continue
-      const known = Boolean(stateRef.current.keys[n])
-      const keys = { ...stateRef.current.keys, [n]: toB64(key) }
-      const res = await openAll(keys)
-      setChapters(res.chapters)
-      setState((s) => ({ ...s, keys: res.keys }))
-      return { status: known ? 'known' : 'ok', number: Number(n) }
+    for (const [sid, story] of Object.entries(vault.stories)) {
+      for (const n of Object.keys(story.chapters)) {
+        if (!(await decryptJson(key, story.chapters[n]))) continue
+        const id = `${sid}:${n}`
+        const known = Boolean(stateRef.current.keys[id])
+        const res = await openAll({ ...stateRef.current.keys, [id]: toB64(key) })
+        setChapters(res.chapters)
+        setState((s) => ({ ...s, keys: res.keys }))
+        return { status: known ? 'known' : 'ok', sid, number: Number(n) }
+      }
     }
     return { status: 'bad' }
   }, [])
@@ -88,7 +96,7 @@ export default function App() {
 
   const reset = useCallback(() => {
     setState(clearState())
-    setChapters({})
+    setChapters(Object.fromEntries(Object.keys(vault.stories).map((sid) => [sid, {}])))
     go('#/')
   }, [go])
 
@@ -96,22 +104,36 @@ export default function App() {
     return <div className="h-screen-safe grid place-items-center text-muted italic">…</div>
   }
 
-  if (route.name === 'read' && chapters[route.n]) {
+  const story = route.sid && chapters[route.sid]
+
+  if (route.name === 'read' && story?.[route.n]) {
     return (
       <Reader
-        key={route.n}
-        chapter={chapters[route.n]}
+        key={`${route.sid}:${route.n}`}
+        storyId={route.sid}
+        chapter={story[route.n]}
         state={state}
         patch={patch}
-        onExit={() => go('#/')}
-        onFinale={() => go('#/final')}
+        onExit={() => go(`#/${route.sid}`)}
+        onFinale={() => go(`#/${route.sid}/final`)}
       />
     )
   }
 
-  if (route.name === 'final' && chapters[5]?.finale) {
-    return <Finale finale={chapters[5].finale} onExit={() => go('#/')} />
+  if (route.name === 'final') {
+    const finale = story && Object.values(story).find((ch) => ch.finale)?.finale
+    if (finale) return <Finale finale={finale} onExit={() => go(`#/${route.sid}`)} />
   }
 
-  return <Home chapters={chapters} state={state} unlock={unlock} open={(n) => go(`#/g/${n}`)} reset={reset} />
+  return (
+    <Home
+      vault={vault}
+      chapters={chapters}
+      state={state}
+      unlock={unlock}
+      current={route.sid}
+      open={(sid, n) => go(`#/${sid}/${n}`)}
+      reset={reset}
+    />
+  )
 }

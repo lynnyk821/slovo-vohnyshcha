@@ -3,10 +3,20 @@ const KEY = 'slovo-vohnyshcha:v1'
 
 const empty = () => ({ keys: {}, choices: {}, pos: {}, done: {}, hintSeen: false })
 
+// Раніше історія була одна, і ключі були просто номерами глав.
+function migrate(state) {
+  for (const field of ['keys', 'pos', 'done']) {
+    const out = {}
+    for (const [k, v] of Object.entries(state[field] ?? {})) out[/^\d+$/.test(k) ? `slovo:${k}` : k] = v
+    state[field] = out
+  }
+  return state
+}
+
 export function loadState() {
   try {
     const raw = localStorage.getItem(KEY)
-    if (raw) return { ...empty(), ...JSON.parse(raw) }
+    if (raw) return migrate({ ...empty(), ...JSON.parse(raw) })
   } catch {
     /* сховище недоступне: працюємо в памʼяті */
   }

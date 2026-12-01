@@ -5,7 +5,7 @@ const R_OUT = 96
 const R_IN = 30
 const GAP = 3.2
 
-const GLYPHS = [
+export const GLYPHS = [
   'M1 0V14M1 1L7 4M1 6L7 9',
   'M1 14V0L7 5V14',
   'M2 0V14M2 3L7 7L2 11',
@@ -17,6 +17,9 @@ const GLYPHS = [
   'M4 0V14M0 3L8 9',
   'M0 14L4 0L8 14M2 8H6',
 ]
+
+// Вісім знаків чверті з номером n (від 1): ті самі, що висічені на камені.
+export const glyphsFor = (n) => Array.from({ length: 8 }, (_, k) => GLYPHS[((n - 1) * 3 + k) % GLYPHS.length])
 
 // Чверті за годинниковою стрілкою, перша зверху зліва.
 const STARTS = [180, 270, 0, 90]

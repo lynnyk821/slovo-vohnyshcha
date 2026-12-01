@@ -41,10 +41,11 @@ function Picked({ label }) {
   )
 }
 
-export default function Reader({ chapter, state, patch, onExit, onFinale }) {
+export default function Reader({ storyId, chapter, state, patch, onExit, onFinale }) {
   const total = chapter.pages.length
   const n = chapter.number
-  const [page, setPage] = useState(() => Math.min(state.pos[n] ?? 0, total - 1))
+  const slot = `${storyId}:${n}`
+  const [page, setPage] = useState(() => Math.min(state.pos[slot] ?? 0, total - 1))
   const [nudge, setNudge] = useState(false)
   const [more, setMore] = useState(false)
   const scroller = useRef(null)
@@ -53,14 +54,15 @@ export default function Reader({ chapter, state, patch, onExit, onFinale }) {
   const { items, pending } = useMemo(() => unfold(chapter.pages[page], state.choices), [chapter, page, state.choices])
   const isLast = page === total - 1
   const isFinalChapter = Boolean(chapter.finale)
+  const label = `Глава ${ORDINALS[n - 1] ?? n}`
 
   // памʼятаємо, де зупинилась
   useEffect(() => {
     patch((s) => ({
-      pos: { ...s.pos, [n]: page },
-      ...(page === total - 1 && !pending ? { done: { ...s.done, [n]: true } } : {}),
+      pos: { ...s.pos, [slot]: page },
+      ...(page === total - 1 && !pending ? { done: { ...s.done, [slot]: true } } : {}),
     }))
-  }, [page, pending, n, total, patch])
+  }, [page, pending, slot, total, patch])
 
   useLayoutEffect(() => {
     scroller.current?.scrollTo(0, 0)
@@ -147,7 +149,7 @@ export default function Reader({ chapter, state, patch, onExit, onFinale }) {
             ←
           </button>
           <p className="flex-1 truncate text-center text-[0.7rem] tracking-[0.24em] uppercase">
-            Глава {ORDINALS[n - 1]}
+            {label}
           </p>
           <p className="w-10 text-right text-xs tabular-nums">
             {page + 1}/{total}
@@ -173,7 +175,7 @@ export default function Reader({ chapter, state, patch, onExit, onFinale }) {
           <article key={page} className={`prose-story mx-auto max-w-xl pt-5 pb-24 fade-in ${nudge ? 'shake' : ''}`}>
             {page === 0 && (
               <div className="mb-8 mt-4 text-center">
-                <p className="font-display text-sm tracking-[0.3em] uppercase text-ember">Глава {ORDINALS[n - 1]}</p>
+                <p className="font-display text-sm tracking-[0.3em] uppercase text-ember">{label}</p>
                 <h1 className="font-display font-semibold text-[2.3rem] leading-[1.05] mt-2 text-balance">
                   {tidy(chapter.title)}
                 </h1>
