@@ -4,8 +4,8 @@ import { normalizeCode } from '../lib/crypto.js'
 
 const LENGTH = 8
 
-// Вісім комірок, у яких знаки ще не прочитані. Літера, яку вона вводить,
-// стає на місце знака. Восьма літера відправляє код сама, кнопки немає.
+// Вісім комірок із рунами, яких ще не прочитано. Літера, яку вона вводить,
+// стає на місце руни. Восьма літера відправляє код сама, кнопки немає.
 export default function CodeSlots({ onSubmit, busy, status, stamp }) {
   const [code, setCode] = useState('')
   const [focused, setFocused] = useState(false)
@@ -37,7 +37,6 @@ export default function CodeSlots({ onSubmit, busy, status, stamp }) {
       className={`relative mx-auto w-fit ${status === 'bad' ? 'shake' : ''}`}
     >
       <div className="flex items-end gap-[5px]" aria-hidden>
-        <span className="mr-0.5 pb-1.5 font-display text-xl text-muted/60 select-none">#</span>
         {Array.from({ length: LENGTH }, (_, i) => {
           const ch = code[i]
           const active = focused && !busy && i === Math.min(code.length, LENGTH - 1)
@@ -67,7 +66,7 @@ export default function CodeSlots({ onSubmit, busy, status, stamp }) {
         onChange={change}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
-        aria-label="Вісім знаків"
+        aria-label="Вісім рун"
         autoCapitalize="characters"
         autoCorrect="off"
         autoComplete="off"

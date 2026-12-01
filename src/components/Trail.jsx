@@ -1,7 +1,10 @@
 import Runes from './Runes.jsx'
 import { ORDINALS, tidy } from '../lib/text.js'
+import { ALL_HUES, hueFor } from '../lib/palette.js'
 
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X']
+
+const isFinalNext = (n, finalNumber) => n === finalNumber
 
 function Flame() {
   return (
@@ -29,6 +32,8 @@ export default function Trail({ storyId, count, chapters, state, onOpen }) {
         const done = Boolean(state.done[slot])
         const pos = state.pos[slot] ?? 0
         const read = done ? total : pos
+        const hue = hueFor(n)
+        const nextHue = hueFor(rows[i + 1] ?? n)
         const caption = done ? 'прочитано' : pos > 0 ? `сторінка ${pos + 1} з ${total}` : isFinal ? 'відкрито' : 'ще не читано'
 
         return (
@@ -36,19 +41,25 @@ export default function Trail({ storyId, count, chapters, state, onOpen }) {
             {!last && (
               <span
                 aria-hidden
-                className={`absolute left-[1.2rem] top-11 bottom-1 w-0 border-l-[1.5px] ${
-                  ch && next ? 'border-ember/50' : 'border-dashed border-frost-deep/60'
-                }`}
+                className={`absolute left-[1.2rem] top-11 bottom-1 w-0 border-l-[1.5px] ${ch && next ? '' : 'border-dashed border-frost-deep/60'}`}
+                style={ch && next ? { borderImage: `linear-gradient(${hue.mid}, ${isFinalNext(rows[i + 1], finalNumber) ? hue.mid : nextHue.mid}) 1` } : undefined}
               />
             )}
 
             <span
               aria-hidden
               className={`relative z-10 mt-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-full font-display text-[1.05rem] transition-colors duration-700 ${
-                ch
-                  ? 'bg-gradient-to-br from-glow to-ember text-white shadow-[0_0_0_4px_rgba(246,193,119,0.22),0_3px_10px_rgba(194,84,45,0.28)]'
-                  : 'border border-frost-deep/70 bg-paper text-frost-deep'
+                ch ? 'text-white' : 'border border-frost-deep/70 bg-paper text-frost-deep'
               }`}
+              style={
+                ch
+                  ? {
+                      background: isFinal ? ALL_HUES : `linear-gradient(135deg, ${hue.glow}, ${hue.deep})`,
+                      boxShadow: `0 0 0 4px ${isFinal ? '#f6c177' : hue.halo}55, 0 3px 10px ${isFinal ? '#c2542d' : hue.deep}47`,
+                      textShadow: '0 1px 2px rgba(0,0,0,0.25)',
+                    }
+                  : undefined
+              }
             >
               {isFinal ? <Flame /> : ROMAN[n - 1]}
             </span>
@@ -60,13 +71,17 @@ export default function Trail({ storyId, count, chapters, state, onOpen }) {
                 className="group min-w-0 flex-1 rounded-2xl border border-line bg-white/65 px-4 pt-3 pb-3.5 text-left shadow-[0_2px_12px_rgba(120,90,50,0.06)] transition active:scale-[0.985] hover:border-ember/50"
               >
                 <span className="flex items-baseline justify-between gap-3">
-                  <span className="text-[0.68rem] tracking-[0.2em] uppercase text-ember">Глава {ORDINALS[n - 1] ?? n}</span>
+                  <span className="text-[0.68rem] tracking-[0.2em] uppercase" style={{ color: isFinal ? '#b04a25' : hue.text }}>Глава {ORDINALS[n - 1] ?? n}</span>
                   <span className="text-[0.72rem] text-muted">{caption}</span>
                 </span>
                 <span className="mt-0.5 block font-display text-[1.4rem] leading-tight text-ink">{tidy(ch.title)}</span>
                 <span className="mt-2.5 flex gap-[3px]" aria-hidden>
                   {ch.pages.map((_, k) => (
-                    <span key={k} className={`h-[3px] flex-1 rounded-full ${k < read || (k === pos && !done && pos > 0) ? 'bg-ember' : 'bg-line'}`} />
+                    <span
+                      key={k}
+                      className="h-[3px] flex-1 rounded-full bg-line"
+                      style={k < read || (k === pos && !done && pos > 0) ? { background: isFinal ? '#c2542d' : hue.deep } : undefined}
+                    />
                   ))}
                 </span>
               </button>

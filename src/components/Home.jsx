@@ -5,7 +5,7 @@ import Trail from './Trail.jsx'
 import { STORIES } from '../stories.js'
 
 const MESSAGES = {
-  bad: 'Камінь мовчить. Перевір знаки.',
+  bad: 'Камінь мовчить. Перевір руни.',
   ok: 'Загорілось.',
   known: 'Це вже горить.',
 }
@@ -87,7 +87,7 @@ function StoryPage({ story, data, chapters, state, unlock, open, reset, showRese
       ? 'Усі чверті горять. Слово можна сказати.'
       : openCount === count
         ? 'Усі чверті горять.'
-        : `Горить ${openCount} з ${count}. Наступна чверть чекає на свої знаки.`
+        : `Горить ${openCount} з ${count}. Наступна чверть чекає на свої руни.`
   }
 
   return (
@@ -108,7 +108,7 @@ function StoryPage({ story, data, chapters, state, unlock, open, reset, showRese
         <div className="mt-3">
           <CodeSlots onSubmit={submit} busy={busy} status={msg?.status} stamp={msg?.at} />
           <p role="status" className={`mt-2.5 h-5 text-center text-[0.8rem] ${msg ? (msg.status === 'bad' ? 'text-ember-deep' : 'text-ember') : 'text-muted/80'}`}>
-            {busy ? 'камінь слухає…' : (msg?.text ?? 'вісім знаків')}
+            {busy ? 'камінь слухає…' : (msg?.text ?? 'вісім рун')}
           </p>
         </div>
 

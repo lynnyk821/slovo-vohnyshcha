@@ -1,5 +1,7 @@
 // Камінь вогнища: чотири чверті, на кожній вісім знаків.
 // Відкрита чверть горить, закрита лежить під памороззю.
+import { HUES } from '../lib/palette.js'
+
 const C = 110
 const R_OUT = 96
 const R_IN = 30
@@ -40,11 +42,13 @@ export default function Stone({ lit, finalOpen, justLit, onPick }) {
   return (
     <svg viewBox="0 0 220 220" className="w-full h-full overflow-visible" role="img" aria-label="Камінь вогнища">
       <defs>
-        <radialGradient id="warm" cx="50%" cy="50%" r="50%" gradientUnits="userSpaceOnUse" fx={C} fy={C}>
-          <stop offset="0.2" stopColor="#f9d28f" />
-          <stop offset="0.65" stopColor="#e58a4e" />
-          <stop offset="1" stopColor="#c2542d" />
-        </radialGradient>
+        {HUES.map((h) => (
+          <radialGradient key={h.name} id={`lit-${h.name}`} cx="50%" cy="50%" r="50%" gradientUnits="userSpaceOnUse" fx={C} fy={C}>
+            <stop offset="0.2" stopColor={h.glow} />
+            <stop offset="0.65" stopColor={h.mid} />
+            <stop offset="1" stopColor={h.deep} />
+          </radialGradient>
+        ))}
         <radialGradient id="cold" cx="50%" cy="50%" r="50%" gradientUnits="userSpaceOnUse" fx={C} fy={C}>
           <stop offset="0.2" stopColor="#f1f3f2" />
           <stop offset="1" stopColor="#d5dee2" />
@@ -60,12 +64,13 @@ export default function Stone({ lit, finalOpen, justLit, onPick }) {
 
       {lit.some(Boolean) && (
         <g filter="url(#halo)" opacity="0.55">
-          {STARTS.map((s, i) => lit[i] && <path key={i} d={sector(s)} fill="#f6c177" />)}
+          {STARTS.map((s, i) => lit[i] && <path key={i} d={sector(s)} fill={HUES[i].halo} />)}
         </g>
       )}
 
       {STARTS.map((start, i) => {
         const on = lit[i]
+        const hue = HUES[i]
         const mid = start + 45
         const dx = GAP * Math.cos(rad(mid))
         const dy = GAP * Math.sin(rad(mid))
@@ -80,8 +85,8 @@ export default function Stone({ lit, finalOpen, justLit, onPick }) {
             <path
               d={sector(start)}
               filter="url(#chisel)"
-              fill={on ? 'url(#warm)' : 'url(#cold)'}
-              stroke={on ? '#a94421' : '#bccad0'}
+              fill={on ? `url(#lit-${hue.name})` : 'url(#cold)'}
+              stroke={on ? hue.edge : '#bccad0'}
               strokeWidth="1.2"
               style={{ transition: 'fill .8s, stroke .8s' }}
             />
@@ -94,7 +99,7 @@ export default function Stone({ lit, finalOpen, justLit, onPick }) {
                   d={GLYPHS[(i * 3 + k) % GLYPHS.length]}
                   transform={`translate(${x} ${y}) rotate(${a + 90}) scale(0.62) translate(-4 -7)`}
                   fill="none"
-                  stroke={on ? '#7a2a0d' : '#b3c1c8'}
+                  stroke={on ? hue.rune : '#b3c1c8'}
                   strokeWidth="1.7"
                   strokeLinecap="round"
                   strokeLinejoin="round"
