@@ -7,3 +7,5 @@ content/
 src/data/dev-unlock.json
 src/assets/music/local/*
 !src/assets/music/local/README.md
+# скіли для роботи над текстом лишаються тільки на цьому комп’ютері
+.claude/skills/

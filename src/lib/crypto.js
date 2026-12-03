@@ -88,3 +88,50 @@ export async function decryptJson(keyBytes, blob) {
     return null
   }
 }
+
+// Те саме для двійкових даних (картинки глав): на виході 12 байтів IV і шифротекст.
+export async function encryptBytes(keyBytes, bytes) {
+  const iv = crypto.getRandomValues(new Uint8Array(12))
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await aesKey(keyBytes, 'encrypt'), bytes))
+  const out = new Uint8Array(iv.length + ct.length)
+  out.set(iv)
+  out.set(ct, iv.length)
+  return out
+}
+
+// Повертає розшифровані байти або null, якщо ключ не підходить.
+export async function decryptBytes(keyBytes, data) {
+  try {
+    const all = new Uint8Array(data)
+    return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: all.subarray(0, 12) }, await aesKey(keyBytes, 'decrypt'), all.subarray(12)))
+  } catch {
+    return null
+  }
+}
+
+// Пакунок картинок: 4 байти довжини заголовка, заголовок JSON { id: [зсув, довжина, тип] }, далі самі файли.
+export function packImages(images) {
+  const index = {}
+  let offset = 0
+  for (const [id, { type, bytes }] of Object.entries(images)) {
+    index[id] = [offset, bytes.length, type]
+    offset += bytes.length
+  }
+  const head = new TextEncoder().encode(JSON.stringify(index))
+  const out = new Uint8Array(4 + head.length + offset)
+  new DataView(out.buffer).setUint32(0, head.length, true)
+  out.set(head, 4)
+  let at = 4 + head.length
+  for (const { bytes } of Object.values(images)) {
+    out.set(bytes, at)
+    at += bytes.length
+  }
+  return out
+}
+
+export function unpackImages(data) {
+  const size = new DataView(data.buffer, data.byteOffset, data.byteLength).getUint32(0, true)
+  const index = JSON.parse(new TextDecoder().decode(data.subarray(4, 4 + size)))
+  const body = 4 + size
+  return Object.fromEntries(Object.entries(index).map(([id, [offset, length, type]]) => [id, { type, bytes: data.subarray(body + offset, body + offset + length) }]))
+}

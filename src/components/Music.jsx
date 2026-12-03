@@ -10,8 +10,10 @@ for (const [path, url] of Object.entries(import.meta.glob('../assets/music/local
   const scene = path.split('/').pop().replace(/\.\w+$/, '').split('-')[0]
   ;(LOCAL[scene] ??= []).push(url)
 }
-const KEY = 'slovo-vohnyshcha:sound'
-const remembered = () => { try { return localStorage.getItem(KEY) !== 'off' } catch { return true } }
+// Музика за замовчуванням вимкнена: вмикає її лише сама читачка, і цей вибір запам'ятовується.
+// (Старий ключ «:sound» сам записував «on» кожному, тож тепер ключ новий.)
+const KEY = 'slovo-vohnyshcha:music'
+const remembered = () => { try { return localStorage.getItem(KEY) === 'on' } catch { return false } }
 const VOLUME = 0.35
 
 // '#/slovo/2' → '2', '#/slovo/a1' → 'a1', усе інше → 'home'
@@ -46,7 +48,6 @@ export default function Music() {
   useEffect(() => {
     const el = audio.current
     if (!el) return
-    try { localStorage.setItem(KEY, on ? 'on' : 'off') } catch { /* не страшно */ }
     if (!on) return el.pause()
     const tracks = LOCAL[scene] ?? (MUSIC[scene] ?? MUSIC.home ?? []).map((name) => FILES[name]).filter(Boolean)
     if (!tracks.length) return el.pause()
@@ -74,6 +75,6 @@ export default function Music() {
 
   if (!Object.keys(FILES).length && !Object.keys(LOCAL).length) return null
   return (
-    <button type="button" className={`home-sound ${on ? '' : 'is-off'}`} onClick={() => setOn((v) => !v)} aria-pressed={on} aria-label={on ? 'Вимкнути музику' : 'Увімкнути музику'} title={on ? 'Вимкнути музику' : 'Увімкнути музику'}>♪</button>
+    <button type="button" className={`home-sound ${on ? '' : 'is-off'}`} onClick={() => setOn((v) => { try { localStorage.setItem(KEY, v ? 'off' : 'on') } catch { /* не страшно */ } return !v })} aria-pressed={on} aria-label={on ? 'Вимкнути музику' : 'Увімкнути музику'} title={on ? 'Вимкнути музику' : 'Увімкнути музику'}>♪</button>
   )
 }

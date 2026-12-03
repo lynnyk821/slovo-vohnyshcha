@@ -9,6 +9,13 @@ const STEP = 200
 // Мапа розкладається в сталих «намальованих» розмірах, а під екран масштабується цілком.
 // Так обкладинки, стежки й підписи не зʼїжджаються ні на малому екрані, ні при збільшенні сторінки.
 const DESIGN = 450
+// На телефоні, що стоїть вертикально, стежка йде згори вниз і гортається вниз.
+// Усе рахується в тих самих осях: x «вздовж стежки», y «поперек», а на екран лягає з поміняними осями.
+const portrait = () => window.innerWidth < 700 && window.innerHeight > window.innerWidth
+const LAYOUT = {
+  across: { step: STEP, cross: DESIGN, high: 78, low: DESIGN - 150, end: 95, edge: [34, DESIGN - 74] },
+  down: { step: 235, cross: 400, high: 98, low: 302, end: 150, edge: [76, 400 - 76] },
+}
 
 function Lock() {
   return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.3" aria-hidden><path d="M7 10V7a5 5 0 0 1 10 0v3M5 10h14v11H5zM12 14v3" /></svg>
@@ -18,22 +25,28 @@ export default function Trail({ storyId, count, chapters, previews = [], trail =
   const scroller = useRef(null)
   const [room, setRoom] = useState(DESIGN)
   const [span, setSpan] = useState(0)
-  const height = DESIGN
-  const high = 78
-  const low = DESIGN - 150
+  const [vertical, setVertical] = useState(portrait)
+  const { step: STRIDE, cross, high, low, end, edge } = LAYOUT[vertical ? 'down' : 'across']
   // Стежка нерівна: відстань до глави (gap, у кроках) і висота (y, 0 вгорі … 1 внизу)
   // беруться з опису історії. Без опису глави йдуть рівним зигзагом.
-  let reach = 95 - STEP
+  let reach = 95 - STRIDE
   const nodes = Array.from({ length: count + 1 }, (_, index) => {
     const spot = trail[index] ?? {}
-    reach += STEP * (index ? Math.max(0.85, spot.gap ?? 1) : 1)
+    reach += STRIDE * (index ? Math.max(0.85, spot.gap ?? 1) : 1)
     return { n: index + 1, x: reach, y: high + (low - high) * Math.max(0, Math.min(1, spot.y ?? index % 2)) }
   })
   const resume = nodes.find(({ n }) => n === progress?.number)
   const focusX = resume?.x ?? nodes[0].x
-  const width = nodes.at(-1).x + 95
-  // на широкому екрані мапа має вміщатись цілком; на телефоні її гортають убік
-  const scale = Math.max(0.62, Math.min(1.25, room / DESIGN, span >= 720 ? span / width : Infinity))
+  const length = nodes.at(-1).x + end
+  // розміри на екрані
+  const width = vertical ? cross : length
+  const height = vertical ? length : cross
+  const screen = (p) => (vertical ? { x: p.y, y: p.x } : p)
+  // вертикальна мапа займає всю ширину телефона й гортається вниз;
+  // горизонтальна на широкому екрані вміщається цілком, а на вузькому гортається вбік
+  const scale = vertical
+    ? Math.max(0.7, Math.min(1.15, span / cross))
+    : Math.max(room < 300 ? 0.36 : 0.62, Math.min(1.25, room / DESIGN, span >= 720 ? span / width : Infinity))
   // Побічні глави: видно лише ті, до яких уже можна піти (основну главу дочитано,
   // попередню побічну теж). Стають збоку від своєї глави, на її висоті, де стежка відходить.
   const taken = {}
@@ -56,49 +69,59 @@ export default function Trail({ storyId, count, chapters, previews = [], trail =
       const before = along(nodes[ch.after - 2])
       const after = along(nodes[ch.after])
       const x = before != null && after != null ? (before + after) / 2 : (after ?? before ?? origin.x) + (after != null ? -95 : 95)
-      return Math.max(70, Math.min(width - 70, x + (chance(id, 'x') - 0.5) * 16 + (turn > 1 ? (turn % 2 ? 40 : -40) : 0)))
+      return Math.max(70, Math.min(length - 70, x + (chance(id, 'x') - 0.5) * 16 + (turn > 1 ? (turn % 2 ? 40 : -40) : 0)))
     }
     // …і відсувається далі від своєї глави, доки не перестане зачіпати обкладинки й підписи глав
-    const hits = (x, y) => nodes.some((node) => x + 78 > node.x - 84 && x - 78 < node.x + 96 && y + 76 > node.y - 54 && y - 34 < node.y + 116)
-    const start = origin.y + dir * (low - high) * (0.56 + chance(id, 'y') * 0.16) - (dir < 0 ? 22 : 0)
+    // (обкладинка з підписом і уламок побічної мають різні розміри вздовж і поперек стежки)
+    const hits = vertical
+      ? (x, y) => nodes.some((node) => x + 66 > node.x - 52 && x - 34 < node.x + 112 && y + 76 > node.y - 86 && y - 76 < node.y + 86)
+      : (x, y) => nodes.some((node) => x + 78 > node.x - 84 && x - 78 < node.x + 96 && y + 76 > node.y - 54 && y - 34 < node.y + 116)
+    const start = Math.max(edge[0], Math.min(edge[1], origin.y + dir * (low - high) * (0.56 + chance(id, 'y') * 0.16) - (dir < 0 && !vertical ? 22 : 0)))
     let y = start
     let x = middle(y)
     for (let step = 1; step <= 14 && hits(x, y); step++) {
       const next = start + dir * step * 9
-      if (next < 34 || next > height - 74) break
+      if (next < edge[0] || next > edge[1]) break
       y = next
       x = middle(y)
     }
     // стежка виходить із краю обкладинки глави й заходить у край побічної, оминаючи підписи
     const toward = x >= origin.x ? 1 : -1
-    const from = dir > 0 ? { x: origin.x + toward * 62, y: origin.y + 44 } : { x: origin.x + toward * 34, y: origin.y - 48 }
-    const to = dir > 0 ? { x, y: y - 30 } : { x: x - toward * 44, y }
+    // на вертикальній мапі побічна стоїть збоку від глави: стежка виходить із бічного краю обкладинки
+    const flank = y >= origin.y ? 1 : -1
+    const from = vertical ? { x: origin.x + 12, y: origin.y + flank * 82 }
+      : dir > 0 ? { x: origin.x + toward * 62, y: origin.y + 44 } : { x: origin.x + toward * 34, y: origin.y - 48 }
+    const to = vertical ? { x, y: y - flank * 36 } : dir > 0 ? { x, y: y - 30 } : { x: x - toward * 44, y }
     // знизу під побічною стоїть її назва: стежка обходить її збоку
-    const via = dir > 0 ? null : { x: x - toward * 80, y: y + 34 }
+    const via = dir > 0 || vertical ? null : { x: x - toward * 80, y: y + 34 }
     return { id, open, title: open ? tidy(ch.title) : '', cover: cover ? { src: cover, alt: opened.cover.alt } : null, origin, from, to, via, x, y, tilt: (chance(id, 'tilt') - 0.5) * 14, glyph: Math.floor(chance(id, 'glyph') * GLYPHS.length),
       done: Boolean(state.done[`${storyId}:${id}`]), fresh: open && !Object.hasOwn(state.pos, `${storyId}:${id}`) }
   })
 
   useLayoutEffect(() => {
     const el = scroller.current
-    if (el) el.scrollLeft = Math.max(0, focusX * scale - el.clientWidth / 2)
-  }, [focusX, scale])
+    if (!el) return
+    if (vertical) el.scrollTop = Math.max(0, (focusX + 30) * scale - el.clientHeight / 2)
+    else el.scrollLeft = Math.max(0, focusX * scale - el.clientWidth / 2)
+  }, [focusX, scale, vertical])
 
   useLayoutEffect(() => {
     const el = scroller.current
-    const observer = new ResizeObserver(() => { setRoom(el.clientHeight); setSpan(el.clientWidth) })
+    const observer = new ResizeObserver(() => { setRoom(el.clientHeight); setSpan(el.clientWidth); setVertical(portrait()) })
     observer.observe(el)
     return () => observer.disconnect()
   }, [])
 
   return (
     <div className="journey">
-      <div ref={scroller} onWheel={(e) => { if (!e.deltaX) e.currentTarget.scrollLeft += e.deltaY }} className="journey-scroll" aria-label="Стежка глав" tabIndex={0}>
+      <div ref={scroller} onWheel={vertical ? undefined : (e) => { if (!e.deltaX) e.currentTarget.scrollLeft += e.deltaY }} className={`journey-scroll ${vertical ? 'is-vertical' : ''}`} aria-label="Стежка глав" tabIndex={0}>
         <div className="journey-fit" style={{ width: width * scale, height: height * scale }}>
         <div className="journey-map" style={{ width, height, transform: `scale(${scale})` }}>
-          <TrailPaths nodes={nodes} branches={extras} width={width} height={height} storyId={storyId} done={state.done} completion={completion} />
+          <TrailPaths nodes={nodes} branches={extras} width={width} height={height} storyId={storyId} done={state.done} completion={completion} flip={vertical} />
           <ol className="journey-nodes">
-            {nodes.map(({ n, x, y }) => {
+            {nodes.map((node) => {
+              const { n } = node
+              const { x, y } = screen(node)
               const chapter = chapters[n]
               const cover = chapter?.cover && chapter.images?.[chapter.cover.id]
               const image = cover || previews[n - 1]
@@ -122,7 +145,7 @@ export default function Trail({ storyId, count, chapters, previews = [], trail =
             })}
           </ol>
           {extras.map((branch) => (
-            <button key={branch.id} type="button" disabled={!branch.open} className={`journey-extra ${branch.open ? '' : 'is-hidden'} ${branch.cover ? 'has-cover' : ''} ${branch.done ? 'is-done' : ''} ${branch.fresh ? 'is-fresh' : ''}`} style={{ left: branch.x - 75, top: branch.y - (branch.cover ? 29 : branch.open ? 31 : 24) }} onClick={() => onOpen(branch.id)} aria-label={branch.open ? `Побічна стежка: ${branch.title}` : 'Побічна стежка, ще закрита'}>
+            <button key={branch.id} type="button" disabled={!branch.open} className={`journey-extra ${branch.open ? '' : 'is-hidden'} ${branch.cover ? 'has-cover' : ''} ${branch.done ? 'is-done' : ''} ${branch.fresh ? 'is-fresh' : ''}`} style={{ left: screen(branch).x - 75, top: screen(branch).y - (branch.cover ? 29 : branch.open ? 31 : 24) }} onClick={() => onOpen(branch.id)} aria-label={branch.open ? `Побічна стежка: ${branch.title}` : 'Побічна стежка, ще закрита'}>
               <span className="journey-extra-shard" style={{ transform: `rotate(${branch.tilt}deg)` }}>
                 {branch.cover ? <>
                   <img src={branch.cover.src} alt={branch.cover.alt} width="224" height="152" decoding="async" />
@@ -136,7 +159,7 @@ export default function Trail({ storyId, count, chapters, previews = [], trail =
         </div>
         </div>
       </div>
-      <p className="journey-hint">стежку можна гортати вбік</p>
+      {!vertical && span > 0 && width * scale > span + 2 && <p className="journey-hint">стежку можна гортати вбік</p>}
     </div>
   )
 }

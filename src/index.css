@@ -19,20 +19,62 @@
   --color-frost-deep: #81928d;
 }
 
+/* Кольори, які не йдуть у класи Tailwind: підкладки, туман над мапою, картки. */
+:root {
+  color-scheme: only light; /* «only»: примусовий темний режим Chrome світлу тему не чіпає */
+  --paper-rgb: 243 244 239;
+  --mist-rgb: 243 244 239;
+  --home-under: #b4c0bf;
+  --card: #fbfbf8;
+  --card-line: #b9c3b7;
+  --frame: #f7f3ea;
+  --cover-empty: linear-gradient(140deg, #e1e5df, #d2d8d0);
+  --cover-empty-ink: #859287;
+  --trail-mist: #e0e6dc;
+}
+
+/* Темна тема: вечір біля вогнища. Вмикається атрибутом data-theme на <html>
+   (його ставить скрипт в index.html: за вибором читачки або за налаштуванням системи). */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-paper: #1b2123;
+  --color-paper-deep: #242c2e;
+  --color-ink: #e4e2d5;
+  --color-ink-soft: #b7b9ae;
+  --color-muted: #8e9791;
+  --color-line: #3a4547;
+  --color-warm: #d38c54;
+  --color-ember: #a3bab6;
+  --color-ember-deep: #c6d6d1;
+  --color-ember-soft: #3f5253;
+  --color-glow: #5e5c46;
+  --color-frost: #2b3436;
+  --color-frost-deep: #7f8f8a;
+  --paper-rgb: 27 33 35;
+  --mist-rgb: 16 22 25;
+  --home-under: #232d2f;
+  --card: #232b2d;
+  --card-line: #45514f;
+  --frame: #2c3234;
+  --cover-empty: linear-gradient(140deg, #2f3a3c, #232c2e);
+  --cover-empty-ink: #7f8f8a;
+  --trail-mist: #8d9b98;
+}
+
 html, body, #root { height: 100%; }
 
 /* Декорації залишають прозорий простір для тексту й карток. */
 .home-screen, .reader-screen { position: relative; isolation: isolate; }
 .home-screen::before, .reader-screen::before { content: ''; position: absolute; z-index: -1; inset: 0; pointer-events: none; background-repeat: no-repeat; background-position: center; background-size: 100% 100%; }
-.home-screen::before { background-image: linear-gradient(to bottom, rgb(243 244 239 / 62%), rgb(243 244 239 / 42%) 15%, rgb(243 244 239 / 8%) 38%, rgb(243 244 239 / 4%) 72%, rgb(243 244 239 / 58%)), radial-gradient(ellipse at 50% 45%, rgb(243 244 239 / 44%), transparent 70%), url('/images/backgrounds/home-v2.webp'); background-size: cover; background-position: center; mix-blend-mode: normal; opacity: 1; mask-image: none; }
+.home-screen::before { background-image: linear-gradient(to bottom, rgb(var(--mist-rgb) / 62%), rgb(var(--mist-rgb) / 42%) 15%, rgb(var(--mist-rgb) / 8%) 38%, rgb(var(--mist-rgb) / 4%) 72%, rgb(var(--mist-rgb) / 58%)), radial-gradient(ellipse at 50% 45%, rgb(var(--mist-rgb) / 44%), transparent 70%), url('/images/backgrounds/home-v2.webp'); background-size: cover; background-position: center; mix-blend-mode: normal; opacity: 1; mask-image: none; }
 /* Клавіатура на телефоні стискає екран. Тло тримається за весь екран, а не за стиснутий блок,
    і під ним лежить колір туману, а не білий папір. */
 .home-screen::before { position: fixed; inset: 0 0 auto; height: 100vh; height: 100lvh; }
-:root:has(.home-screen), :root:has(.home-screen) body { background: #b4c0bf; }
-.reader-screen::before { background-image: linear-gradient(to right, rgb(243 244 239 / 18%), rgb(243 244 239 / 36%) calc(50% - 30rem), rgb(243 244 239 / 95%) calc(50% - 22rem), rgb(243 244 239 / 95%) calc(50% + 22rem), rgb(243 244 239 / 36%) calc(50% + 30rem), rgb(243 244 239 / 18%)), var(--reader-background, url('/images/backgrounds/home-v2.webp')); background-size: cover; opacity: 1; mask-image: none; }
+:root:has(.home-screen), :root:has(.home-screen) body { background: var(--home-under); }
+.reader-screen::before { background-image: linear-gradient(to right, rgb(var(--paper-rgb) / 18%), rgb(var(--paper-rgb) / 36%) calc(50% - 30rem), rgb(var(--paper-rgb) / 95%) calc(50% - 22rem), rgb(var(--paper-rgb) / 95%) calc(50% + 22rem), rgb(var(--paper-rgb) / 36%) calc(50% + 30rem), rgb(var(--paper-rgb) / 18%)), var(--reader-background, url('/images/backgrounds/home-v2.webp')); background-size: cover; opacity: 1; mask-image: none; }
 @media (max-width: 800px) {
   .home-screen::before { background-position: 55% center; opacity: 1; mask-image: none; }
-  .reader-screen::before { background-image: linear-gradient(to right, rgb(243 244 239 / 50%), rgb(243 244 239 / 90%) 1.5rem, rgb(243 244 239 / 90%) calc(100% - 1.5rem), rgb(243 244 239 / 50%)), var(--reader-background, url('/images/backgrounds/home-v2.webp')); opacity: 1; mask-image: none; }
+  .reader-screen::before { background-image: linear-gradient(to right, rgb(var(--paper-rgb) / 50%), rgb(var(--paper-rgb) / 90%) 1.5rem, rgb(var(--paper-rgb) / 90%) calc(100% - 1.5rem), rgb(var(--paper-rgb) / 50%)), var(--reader-background, url('/images/backgrounds/home-v2.webp')); opacity: 1; mask-image: none; }
 }
 
 body {
@@ -42,6 +84,10 @@ body {
   font-family: var(--font-body);
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  /* без затримки й збільшення від подвійного тапу (щипком збільшувати можна) */
+  touch-action: manipulation;
   overscroll-behavior: none;
 }
 
@@ -180,7 +226,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 @keyframes carve-reveal { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
 @media (prefers-reduced-motion: reduce) { .wood-chisel, .wood-chip { display: none; } }
 /* Головна: ілюстрований шлях без вертикального гортання. */
-.home-screen { position: relative; display: grid; grid-template-rows: minmax(0, 1fr) auto; overflow: hidden; background: linear-gradient(#efe9df 0%, var(--color-paper) 30%, #e9ece4 100%); }
+.home-screen { position: relative; display: grid; grid-template-rows: minmax(0, 1fr) auto; overflow: hidden; background: var(--color-paper); }
 .home-story { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-height: 0; gap: 0.5rem; }
 .home-heading { position: relative; width: min(100%, 1160px); margin: 0 auto; padding: 1.6rem 3rem 0.4rem; text-align: center; }
 .home-heading h1 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: clamp(2.1rem, 4.6vw, 3.4rem); line-height: 1; letter-spacing: 0.01em; }
@@ -198,7 +244,15 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .home-reset:focus-visible { outline: none; }
 
 .home-stories { position: absolute; left: 0.5rem; bottom: max(0.3rem, env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 0.2rem; }
-@media (max-width: 640px) { .home-stories { position: fixed; top: 0.5rem; left: 0.35rem; bottom: auto; } .home-camp { font-size: 1.25rem; } .home-reset { right: 0.4rem; } .home-reset span { font-size: 1rem; padding: 0.25rem 0.8rem 0.35rem; } }
+/* На телефоні перемикач історій стоїть угорі ліворуч стовпчиком, дзеркально до кнопок звуку й теми праворуч.
+   «Почати спочатку» пишеться у два рядки, щоб не налазити на інвентар посередині. */
+@media (max-width: 640px) {
+  .home-stories { position: fixed; z-index: 5; top: max(0.6rem, env(safe-area-inset-top)); left: 0.35rem; bottom: auto; flex-direction: column; gap: 0.4rem; }
+  .home-stories button { width: 2.4rem; height: 2.4rem; }
+  .home-foot .home-camp { font-size: 1.25rem; }
+  .home-reset { right: 0.4rem; }
+  .home-reset span { width: min-content; padding: 0.3rem 0.8rem 0.35rem; font-size: 1rem; line-height: 1.05; text-align: center; }
+}
 .home-stories button { display: grid; width: 2rem; height: 2rem; padding: 0; place-items: center; border: 0; background: none; cursor: pointer; }
 .home-stories button::before { content: ''; width: 0.5rem; height: 0.5rem; border: 1.5px solid #e9ece4; transform: rotate(45deg); box-shadow: 0 0 6px rgb(18 26 28 / 60%); transition: transform 180ms, background 180ms; }
 .home-stories button:hover::before { background: rgb(233 236 228 / 45%); }
@@ -207,6 +261,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .journey { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-height: 0; width: min(100%, 1160px); margin: 0 auto; }
 .journey-scroll { min-height: 0; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none; }
 .journey-scroll::-webkit-scrollbar { display: none; }
+/* вертикальна стежка на телефоні: гортається вниз, краї ледь тануть, щоб було видно, що далі ще є */
+.journey-scroll.is-vertical { overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; mask-image: linear-gradient(to bottom, transparent, #000 1rem, #000 calc(100% - 2.2rem), transparent); }
 .journey-scroll:focus-visible { outline: 1px solid var(--color-ember); outline-offset: -2px; }
 .journey-fit { margin: 0 auto; }
 .journey-map { position: relative; transform-origin: 0 0; }
@@ -226,6 +282,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 
 .journey-spark { animation: trail-spark-fade 2s linear both; }
+.journey-spark.is-looping { animation: none; }
 .journey-spark-halo { fill: #efb969; opacity: 0.25; filter: blur(2px); }
 .journey-spark-tail { fill: #e6ac64; }
 .journey-spark-core { fill: #fff0c8; filter: drop-shadow(0 0 4px #f4ba64); }
@@ -244,10 +301,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .is-locked .journey-frame img { filter: grayscale(1); opacity: 0.48; }
 .is-locked .journey-frame::after { content: ''; position: absolute; inset: 0; background: rgb(225 230 223 / 18%); pointer-events: none; }
 .journey-lock { position: absolute; z-index: 1; inset: 0; display: grid; place-items: center; color: var(--color-ember-deep); }
-.journey-lock svg { box-sizing: content-box; width: 23px; height: 23px; padding: 7px; border: 1px solid rgb(243 244 239 / 65%); border-radius: 50%; background: rgb(243 244 239 / 85%); }
+.journey-lock svg { box-sizing: content-box; width: 23px; height: 23px; padding: 7px; border: 1px solid rgb(var(--paper-rgb) / 65%); border-radius: 50%; background: rgb(var(--paper-rgb) / 85%); }
 .journey-chapter:hover:not(:disabled) img { filter: brightness(1.08); }
 .journey-chapter:focus-visible { outline: 2px solid var(--color-ember); outline-offset: 5px; }
-.journey-cover-empty { display: grid; width: 100%; height: 100%; place-items: center; background: linear-gradient(140deg, #e1e5df, #d2d8d0); color: #859287; }
+.journey-cover-empty { display: grid; width: 100%; height: 100%; place-items: center; background: var(--cover-empty); color: var(--cover-empty-ink); }
 .journey-cover-empty.is-revealed { background: linear-gradient(140deg, #63756e, #35464a); color: #e3e1c8; font-family: var(--font-display); font-size: 2.5rem; }
 .journey-cover-empty svg { width: 25px; height: 25px; }
 .journey-number { position: absolute; top: 0; left: 18%; display: grid; width: 1.55rem; height: 2.45rem; padding: 0.25rem 0 0.5rem; place-items: center; background: linear-gradient(#3d4c4e, #2b3638); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%); font-family: var(--font-display); font-size: 0.8125rem; font-weight: 600; letter-spacing: 0.03em; color: #e8ebe3; }
@@ -256,7 +313,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .journey-title, .journey-caption { text-shadow: 0 1px 1px rgb(20 30 34 / 60%), 0 0 16px rgb(20 30 34 / 28%); transition: color 180ms; }
 .journey-chapter:not(:disabled):hover .journey-title, .journey-chapter:focus-visible .journey-title, .journey-extra:not(:disabled):hover .journey-extra-title, .journey-extra:focus-visible .journey-extra-title { color: #f3c98a; }
 .journey-chapter:not(:disabled):hover .journey-caption, .journey-chapter:focus-visible .journey-caption { color: #ecd3ad; }
-.journey-title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 0.5rem; font-family: var(--font-display); font-size: 1.45rem; font-weight: 600; line-height: 1.05; text-wrap: balance; color: #f6ead0; letter-spacing: 0.01em; }
+.journey-title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 0.5rem; font-family: var(--font-display); font-size: 1.3rem; font-weight: 600; line-height: 1.05; text-wrap: balance; color: #f6ead0; letter-spacing: 0.01em; }
 .journey-caption { display: block; margin-top: 0.2rem; font-size: 0.9375rem; color: #e6dcc6; }
 .is-locked .journey-title { color: #e9e0cb; font-weight: 500; }
 .is-current .journey-number { background: linear-gradient(#c88350, var(--color-warm)); color: #fffaf2; }
@@ -291,7 +348,24 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .prose-story .reader-branches p { margin: 0 0 0.5rem; font-size: 0.875rem; font-style: italic; color: var(--color-ink-soft); }
 .reader-branches button { display: inline-flex; align-items: baseline; gap: 0.45rem; margin: 0.15rem 0.3rem; padding: 0.35rem 0.2rem; border: 0; border-bottom: 1px solid var(--color-warm); background: none; font-family: var(--font-display); font-size: 1.2rem; font-weight: 600; font-style: italic; color: var(--color-ink); cursor: pointer; }
 .reader-branches button span { font-size: 0.75rem; font-style: normal; color: var(--color-warm); }
-.journey-extra-title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 0.3rem; font-family: var(--font-display); font-size: 1.125rem; font-weight: 600; letter-spacing: 0.01em; line-height: 1.05; text-align: center; color: #f1e3c4; text-shadow: 0 1px 1px rgb(20 30 34 / 60%), 0 0 16px rgb(20 30 34 / 28%); transition: color 180ms; }
+.journey-extra-title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 0.3rem; font-family: var(--font-display); font-size: 1rem; font-weight: 600; letter-spacing: 0.01em; line-height: 1.05; text-align: center; color: #f1e3c4; text-shadow: 0 1px 1px rgb(20 30 34 / 60%), 0 0 16px rgb(20 30 34 / 28%); transition: color 180ms; }
+/* Телефон лежить боком: заголовок і дошка компактніші, щоб мапі лишалось місце. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .home-heading { padding: 0.4rem 3rem 0; }
+  .home-heading h1 { font-size: 1.6rem; }
+  .home-heading h1::after { margin-top: 0.3rem; }
+  .home-code { padding: 0.2rem 1rem 0; }
+  .rune-tablet { margin-bottom: 0.4rem; transform: scale(0.82); transform-origin: center bottom; }
+  /* інвентар і «Почати спочатку» стають по боках від дошки, окремий ряд під нею не потрібен */
+  .home-foot { position: absolute; inset: auto 0 0; min-height: 0; padding: 0; pointer-events: none; }
+  .home-foot > * { pointer-events: auto; }
+  .home-foot .home-camp { left: max(1rem, env(safe-area-inset-left)); transform: none; font-size: 1.05rem; }
+  .home-foot .home-camp:hover, .home-foot .home-camp:focus-visible { transform: translateY(-2px); }
+  .home-reset { right: max(1rem, env(safe-area-inset-right)); }
+  .home-reset span { font-size: 1.05rem; }
+  .home-stories { left: max(0.5rem, env(safe-area-inset-left)); bottom: auto; top: 0.4rem; }
+  .home-screen:has(.rune-tablet.shake) .home-foot .home-camp { animation: none; }
+}
 @media (max-height: 680px) { .home-heading { padding-top: 0.65rem; } .home-intro { margin-top: 0.35rem; } .home-story { gap: 0.2rem; } .home-stories { padding-top: 0; padding-bottom: 0.3rem; } }
 
 /* Окрема ілюстрована сторінка рішення. */
@@ -300,7 +374,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   margin: 0 auto;
   padding: 0.75rem 0 max(2rem, env(safe-area-inset-bottom));
 }
-.choice-scene-art { width: min(calc(100% - 3rem), 25rem); margin: 0.5rem auto 0; padding: 0.4rem; background: #f7f3ea; box-shadow: 0 10px 24px rgb(45 27 15 / 28%), 0 1px 2px rgb(45 27 15 / 30%); transform: rotate(-1.2deg); }
+.choice-scene-art { width: min(calc(100% - 3rem), 25rem); margin: 0.5rem auto 0; padding: 0.4rem; background: var(--frame); box-shadow: 0 10px 24px rgb(45 27 15 / 28%), 0 1px 2px rgb(45 27 15 / 30%); transform: rotate(-1.2deg); }
 .choice-scene-art img {
   display: block;
   width: 100%;
@@ -379,9 +453,22 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 /* Гра в побічних стежках: речі, бої, стіл алхіміка. */
 /* у читалці вгорі праворуч стоїть лічильник сторінок, тож кнопка звуку там унизу */
-:root:has(.reader-screen) .home-sound, :root:has(.camp) .home-sound { top: auto; bottom: max(0.7rem, env(safe-area-inset-bottom)); }
-.home-sound { position: fixed; z-index: 5; top: 0.6rem; right: 0.7rem; width: 2.4rem; height: 2.4rem; border: 0; border-radius: 50%; background: rgb(36 51 49 / 55%); font-size: 1.2rem; color: #f6ead0; cursor: pointer; }
+/* Кнопки звуку й теми в куті: на мапі вгорі стовпчиком, у читалці й інвентарі внизу рядком. */
+.corner-controls { position: fixed; z-index: 5; top: max(0.6rem, env(safe-area-inset-top)); right: max(0.7rem, env(safe-area-inset-right)); display: flex; flex-direction: column; gap: 0.4rem; }
+/* У читалці кнопки стоять у шапці, рядком, і не закривають текст. Шапка звільняє їм місце праворуч. */
+:root:has(.camp) .corner-controls { flex-direction: row-reverse; }
+:root:has(.reader-screen) .corner-controls { top: calc(max(0.65rem, env(safe-area-inset-top)) + 0.2rem); flex-direction: row-reverse; }
+:root:has(.reader-screen) .home-sound, :root:has(.reader-screen) .home-theme { width: 2.25rem; height: 2.25rem; font-size: 1.05rem; }
+@media (max-width: 52rem) {
+  .reader-header-inner:first-child { padding-right: 4.9rem; }
+  .reader-header-inner:first-child > p:first-of-type { letter-spacing: 0.16em; }
+}
+.home-sound, .home-theme, .home-help { display: grid; place-items: center; padding: 0; width: 2.4rem; height: 2.4rem; border: 0; border-radius: 50%; background: rgb(36 51 49 / 55%); font-size: 1.2rem; color: #f6ead0; cursor: pointer; }
 .home-sound.is-off { color: rgb(246 234 208 / 45%); text-decoration: line-through; }
+.home-theme svg { width: 1.15rem; height: 1.15rem; }
+.home-help { display: none; font-family: var(--font-display); font-size: 1.35rem; font-weight: 600; line-height: 1; }
+:root:has(.home-screen[data-tour]) .home-help { display: grid; }
+.home-sound:focus-visible, .home-theme:focus-visible, .home-help:focus-visible { outline: 2px solid #f1d9b8; outline-offset: 2px; }
 .home-camp { position: absolute; left: 50%; bottom: max(0.9rem, env(safe-area-inset-bottom)); transform: translateX(-50%); border: 0; padding: 0.4rem 1.6rem 0.5rem; background: linear-gradient(180deg, rgb(255 218 159 / 14%), transparent 25%, rgb(39 19 6 / 20%)), url('/images/wood-board.webp') center / cover, #80532f; clip-path: polygon(3% 8%, 97% 0, 100% 45%, 98% 96%, 2% 100%, 0 52%); font-size: 1.5rem; font-family: var(--font-display); font-weight: 700; letter-spacing: 0.03em; color: #3a1c0b; text-shadow: 0 1px 0 rgb(255 214 160 / 45%), 0 -1px 0 rgb(0 0 0 / 35%); filter: drop-shadow(0 4px 5px rgb(45 27 15 / 30%)); cursor: pointer; transition: transform 160ms; }
 @keyframes shake-hung {
   20% { transform: translateX(calc(-50% + -6px)); }
@@ -389,7 +476,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   60% { transform: translateX(calc(-50% + -3px)); }
   80% { transform: translateX(calc(-50% + 2px)); }
 }
-/* рюкзак висить на тому ж стовпчику, тож здригається разом із дошкою */
+/* інвентар висить на тому ж стовпчику, тож здригається разом із дошкою */
 .home-screen:has(.rune-tablet.shake) .home-camp { animation: shake-hung 0.42s ease; }
 .home-camp:hover, .home-camp:focus-visible { transform: translateX(-50%) translateY(-2px); outline: none; }
 
@@ -406,7 +493,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .prose-story .loot-note, .prose-story .fight-note, .prose-story .fight-hint, .prose-story .fight-eyebrow { margin: 0.5rem 0 0; font-size: 0.875rem; line-height: 1.4; color: var(--color-ink-soft); text-indent: 0; }
 .prose-story .fight-eyebrow { margin: 0 0 0.3rem; letter-spacing: 0.15em; color: var(--color-warm); }
 .loot-things { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.6rem; margin-top: 0.9rem; }
-.loot-thing { display: grid; justify-items: center; gap: 0.1rem; min-width: 7.2rem; padding: 0.7rem 0.8rem; border: 1px solid #b9c3b7; background: #fbfbf8; clip-path: polygon(4% 0, 97% 3%, 100% 90%, 93% 100%, 0 96%, 2% 12%); font-size: 0.9375rem; cursor: pointer; transition: transform 160ms, opacity 200ms; }
+.loot-thing { display: grid; justify-items: center; gap: 0.1rem; min-width: 7.2rem; padding: 0.7rem 0.8rem; border: 1px solid var(--card-line); background: var(--card); clip-path: polygon(4% 0, 97% 3%, 100% 90%, 93% 100%, 0 96%, 2% 12%); font-size: 0.9375rem; cursor: pointer; transition: transform 160ms, opacity 200ms; }
 .loot-thing:hover:not(:disabled) { transform: translateY(-2px); }
 .loot-thing small { font-size: 0.75rem; color: var(--color-muted); }
 .loot-mark { font-size: 1.5rem; line-height: 1; color: var(--color-warm); }
@@ -443,11 +530,11 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .camp-empty { margin: 0; font-size: 0.9375rem; color: var(--color-ink-soft); }
 .camp-bag, .camp-recipes { display: grid; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
 .camp-bag { grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr)); }
-.camp-bag li { display: flex; align-items: center; gap: 0.5rem; padding: 0.55rem 0.7rem; border: 1px solid var(--color-line); background: #fbfbf8; font-size: 0.9375rem; }
+.camp-bag li { display: flex; align-items: center; gap: 0.5rem; padding: 0.55rem 0.7rem; border: 1px solid var(--color-line); background: var(--card); font-size: 0.9375rem; }
 .camp-bag li span { color: var(--color-warm); }
 .camp-bag li b { margin-left: auto; font-weight: 500; color: var(--color-muted); }
 .camp-bag li.is-potion { border-color: var(--color-warm); }
-.camp-recipes li { padding: 0.9rem 1rem 1.1rem; border: 1px solid var(--color-line); background: #fbfbf8; }
+.camp-recipes li { padding: 0.9rem 1rem 1.1rem; border: 1px solid var(--color-line); background: var(--card); }
 .camp-recipes p { margin: 0; }
 .camp-potion { font-family: var(--font-display); font-size: 1.3rem; font-weight: 600; }
 .camp-potion span { margin-right: 0.4rem; color: var(--color-warm); }
@@ -458,7 +545,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .reader-ending-slab button:disabled { filter: grayscale(0.8); opacity: 0.5; cursor: default; }
 
 /* Ілюстрації живуть серед абзаців, у звичайному книжковому потоці. */
-.reader-header { padding: 0.65rem 1.5rem 0.7rem; }
+.reader-header { padding: max(0.65rem, env(safe-area-inset-top)) 1.5rem 0.7rem; }
+.reader-header-inner:first-child > button { display: grid; place-items: center; min-width: 2.75rem; min-height: 2.75rem; }
 .reader-header-inner { width: 100%; max-width: 40rem; margin-left: auto; margin-right: auto; }
 .reader-book { display: flow-root; width: 100%; max-width: 40rem; padding: 1.25rem 0 4.5rem; }
 .reader-chapter-heading { margin: 0.6rem 0 1.6rem; }
@@ -480,6 +568,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
    вузька колонка тексту збоку від картинки рве слова й рядки. */
 .story-illustration { clear: both; float: none; width: 100%; margin: 1.35rem 0 1.5rem; break-inside: avoid; }
 .story-image-button { display: block; width: 100%; padding: 0; border: 0; border-radius: 6px; overflow: hidden; background: var(--color-paper-deep); cursor: zoom-in; box-shadow: 0 2px 14px rgb(60 50 40 / 12%); }
+.image-loading { display: block; width: 100%; aspect-ratio: 3 / 2; background: var(--color-paper-deep); animation: image-loading 1.4s ease-in-out infinite; }
+@keyframes image-loading { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .image-loading { animation: none; } }
 .story-image-button:focus-visible { outline: 2px solid var(--color-ember-deep); outline-offset: 3px; }
 .story-illustration img { display: block; width: 100%; height: auto; }
 .story-illustration figcaption { margin-top: 0.5rem; color: var(--color-ink-soft); font-size: 0.8125rem; line-height: 1.35; font-style: italic; text-align: center; }
@@ -564,3 +655,22 @@ button { font: inherit; color: inherit; cursor: pointer; }
   from { opacity: 0; transform: scale(0.97); }
   to { opacity: 1; transform: none; }
 }
+
+/* Знайомство з екраном при першому відкритті: м'яке затемнення з «віконцем» над тим, про що мова. */
+.tour { position: fixed; z-index: 60; inset: 0; cursor: pointer; animation: fade-in 0.4s ease both; }
+.tour-hole { position: fixed; border-radius: 14px; box-shadow: 0 0 0 200vmax rgb(10 14 16 / 52%); transition: left 420ms cubic-bezier(.2,.8,.2,1), top 420ms cubic-bezier(.2,.8,.2,1), width 420ms cubic-bezier(.2,.8,.2,1), height 420ms cubic-bezier(.2,.8,.2,1), border-radius 420ms; pointer-events: none; }
+.tour-hole.is-round { border-radius: 50%; }
+.tour-hole::after { content: ''; position: absolute; inset: -3px; border: 2px solid rgb(241 201 140 / 85%); border-radius: inherit; animation: tour-pulse 1.8s ease-out infinite; }
+@keyframes tour-pulse { 0% { opacity: 0.9; transform: scale(1); } 70%, 100% { opacity: 0; transform: scale(1.08); } }
+.tour-card { position: fixed; width: min(19rem, calc(100vw - 24px)); padding: 0.95rem 1.05rem 0.8rem; border: 1px solid var(--color-line); border-radius: 10px; background: var(--color-paper); color: var(--color-ink); box-shadow: 0 14px 34px rgb(0 0 0 / 30%); cursor: default; animation: tour-card-in 0.35s ease both; }
+@keyframes tour-card-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.tour-title { margin: 0; font-family: var(--font-display); font-size: 1.3rem; font-weight: 600; line-height: 1.15; }
+.tour-text { margin: 0.35rem 0 0; font-size: 0.9375rem; line-height: 1.45; color: var(--color-ink-soft); }
+.tour-actions { display: flex; align-items: center; gap: 0.4rem; margin-top: 0.75rem; }
+.tour-dots { display: flex; gap: 0.3rem; margin-right: auto; }
+.tour-dots i { width: 0.4rem; height: 0.4rem; border-radius: 50%; background: var(--color-line); transition: background 200ms, transform 200ms; }
+.tour-dots i.is-on { background: var(--color-warm); transform: scale(1.25); }
+.tour-skip, .tour-next { min-height: 2.5rem; padding: 0.35rem 0.8rem; border: 0; border-radius: 6px; background: none; font-size: 0.9375rem; }
+.tour-skip { color: var(--color-muted); }
+.tour-next { background: var(--color-warm); color: #fffaf2; font-weight: 600; }
+.tour-next:focus-visible, .tour-skip:focus-visible { outline: 2px solid var(--color-ember-deep); outline-offset: 2px; }

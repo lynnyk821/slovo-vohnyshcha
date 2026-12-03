@@ -31,9 +31,10 @@ async function openAll(keys) {
     for (const n of Object.keys(story.chapters)) {
       const id = `${sid}:${n}`
       if (!keys[id]) continue
-      const payload = await decryptJson(fromB64(keys[id]), story.chapters[n])
+      const key = fromB64(keys[id])
+      const payload = await decryptJson(key, story.chapters[n])
       if (payload) {
-        chapters[sid][n] = spread(payload)
+        chapters[sid][n] = { ...spread(payload), imageKey: key }
         good[id] = keys[id]
       }
     }
@@ -41,13 +42,15 @@ async function openAll(keys) {
     for (const [id, side] of Object.entries(story.sides ?? {})) {
       const parent = good[`${sid}:${side.after}`]
       if (!parent) continue
-      const payload = await decryptJson(await sideKey(fromB64(parent), id), side.blob)
-      if (payload) chapters[sid][id] = spread(payload)
+      const key = await sideKey(fromB64(parent), id)
+      const payload = await decryptJson(key, side.blob)
+      if (payload) chapters[sid][id] = { ...spread(payload), imageKey: key }
     }
     const all = range(story.count).map((n) => good[`${sid}:${n}`])
     if (story.final && all.every(Boolean)) {
-      const payload = await decryptJson(await combineKeys(all.map(fromB64)), story.final)
-      if (payload) chapters[sid][story.count + 1] = spread(payload)
+      const key = await combineKeys(all.map(fromB64))
+      const payload = await decryptJson(key, story.final)
+      if (payload) chapters[sid][story.count + 1] = { ...spread(payload), imageKey: key }
     }
   }
   return { chapters, keys: good }

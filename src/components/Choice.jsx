@@ -13,7 +13,9 @@ export default function Choice({ choice, onPick, nudge }) {
     <section className={`choice-scene fade-in ${nudge ? 'shake' : ''}`} data-no-turn aria-labelledby={`choice-${choice.id}`}>
       {choice.image && (
         <figure className="choice-scene-art">
-          <img src={choice.image.src} alt={choice.image.alt} width="1200" height="800" decoding="async" />
+          {choice.image.src
+            ? <img src={choice.image.src} alt={choice.image.alt} width="1200" height="800" decoding="async" />
+            : <span className="image-loading" role="img" aria-label={choice.image.alt} />}
         </figure>
       )}
       <div className="choice-scene-body">

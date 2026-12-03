@@ -7,18 +7,26 @@
 // Глави 1..K відкриваються своїми кодами. Якщо кодів більше одного, глава K+1
 // фінальна: її ключ складається з усіх K ключів. Блок finale необов'язковий.
 // Побічні глави (side-<id>.md) шифруються ключем, похідним від ключа глави after.
-import { readFile, writeFile, readdir } from 'node:fs/promises'
+//
+// Ілюстрації важкі, тому в src/data/vault.json лишаються тексти й обкладинки (їх видно на мапі),
+// а решта картинок кожної глави шифрується тим самим ключем в окремий двійковий файл public/vault/*.bin.
+// Застосунок підтягує його, лише коли главу відкривають. Ім'я файла залежить від ключа й вмісту:
+// поки картинки глави не міняються, файл не перешифровується і git не роздувається.
+import { readFile, writeFile, readdir, mkdir, rm } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { resolve, relative, sep, extname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseChapter } from './parse.mjs'
 import {
   ITERATIONS, toB64, fromB64, normalizeCode, deriveKey, combineKeys, sideKey, encryptJson, decryptJson,
+  encryptBytes, decryptBytes, packImages, unpackImages,
 } from '../src/lib/crypto.js'
 
 const root = new URL('..', import.meta.url)
 const contentDir = new URL('content/', root)
 const vaultFile = new URL('src/data/vault.json', root)
+const imagesDir = new URL('public/vault/', root)
 const withDrafts = process.argv.includes('--drafts')
 
 // Сіль лишається та сама між збірками: ключі, які вже збережені
@@ -32,6 +40,31 @@ salt ??= crypto.getRandomValues(new Uint8Array(16))
 
 const vault = { v: 2, salt: toB64(salt), iterations: ITERATIONS, drafts: withDrafts, stories: {} }
 const seenCodes = new Set()
+await mkdir(imagesDir, { recursive: true })
+const keptFiles = new Set()
+
+// Відкладає картинки глави (крім обкладинки) в окремий зашифрований файл.
+async function splitImages(payload, key, name) {
+  const all = payload.images
+  if (!all) return
+  const coverId = payload.cover?.id
+  const cover = coverId && all[coverId]
+  const heavy = Object.fromEntries(Object.entries(all).filter(([id]) => id !== coverId))
+  payload.images = cover ? { [coverId]: `data:${cover.type};base64,${Buffer.from(cover.bytes).toString('base64')}` } : undefined
+  if (!Object.keys(heavy).length) return
+  const packed = packImages(heavy)
+  const hash = createHash('sha256').update(key).update(packed).digest('hex').slice(0, 16)
+  const file = `${name}-${hash}.bin`
+  const url = new URL(file, imagesDir)
+  if (!existsSync(url)) {
+    const sealed = await encryptBytes(key, packed)
+    const back = await decryptBytes(key, sealed)
+    if (!back || Object.keys(unpackImages(back)).length !== Object.keys(heavy).length) throw new Error(`${name}: самоперевірка картинок не пройшла`)
+    await writeFile(url, sealed)
+  }
+  keptFiles.add(file)
+  payload.imageFile = file
+}
 
 // Ілюстрації лишаються приватними: вбудовуємо їх у зашифрований вміст.
 async function embedImages(chapter, dir) {
@@ -52,8 +85,7 @@ async function embedImages(chapter, dir) {
     let id = seen.get(path)
     if (!id) {
       id = `image-${seen.size + 1}`
-      const bytes = await readFile(path)
-      images[id] = `data:${type};base64,${bytes.toString('base64')}`
+      images[id] = { type, bytes: new Uint8Array(await readFile(path)) }
       seen.set(path, id)
     }
     block.image = { id, alt: block.image.alt }
@@ -95,14 +127,20 @@ for (const sid of dirs) {
     if (ch.side) {
       if (ch.after < 1 || ch.after > codes.length) throw new Error(`${sid}/${f}: after має бути від 1 до ${codes.length}`)
       if (story.sides[ch.number]) throw new Error(`${sid}/${f}: side «${ch.number}» повторюється`)
-      story.sides[ch.number] = { after: ch.after, blob: await encryptJson(await sideKey(keys[ch.after - 1], ch.number), payload) }
+      const key = await sideKey(keys[ch.after - 1], ch.number)
+      await splitImages(payload, key, `${sid}-${ch.number}`)
+      story.sides[ch.number] = { after: ch.after, blob: await encryptJson(key, payload) }
     } else if (ch.number >= 1 && ch.number <= codes.length) {
-      const blob = await encryptJson(keys[ch.number - 1], payload)
-      if (!(await decryptJson(keys[ch.number - 1], blob))) throw new Error('самоперевірка не пройшла')
+      const key = keys[ch.number - 1]
+      await splitImages(payload, key, `${sid}-${ch.number}`)
+      const blob = await encryptJson(key, payload)
+      if (!(await decryptJson(key, blob))) throw new Error('самоперевірка не пройшла')
       story.chapters[ch.number] = blob
     } else if (ch.number === finalNumber) {
       if (secrets.finale) payload.finale = { codes, ...secrets.finale }
-      story.final = await encryptJson(await combineKeys(keys), payload)
+      const key = await combineKeys(keys)
+      await splitImages(payload, key, `${sid}-${ch.number}`)
+      story.final = await encryptJson(key, payload)
     } else {
       throw new Error(`${sid}/${f}: number має бути від 1 до ${finalNumber ?? codes.length}`)
     }
@@ -112,6 +150,11 @@ for (const sid of dirs) {
     )
   }
   vault.stories[sid] = story
+}
+
+// старі файли з картинками, на які вже ніщо не посилається
+for (const f of await readdir(imagesDir)) {
+  if ((f.endsWith('.bin') || f.endsWith('.json')) && !keptFiles.has(f)) await rm(new URL(f, imagesDir))
 }
 
 await writeFile(vaultFile, JSON.stringify(vault) + '\n')

@@ -8,6 +8,16 @@ export default function StoryImage({ image, layout = 'right', onLoad }) {
     if (open) dialog.current?.showModal()
   }, [open])
 
+  // картинка ще вантажиться: тримаємо під неї місце, щоб текст не стрибав
+  if (!image.src) {
+    return (
+      <figure className={`story-illustration story-illustration-${layout}`} data-no-turn>
+        <span className="story-image-button image-loading" role="img" aria-label={image.alt} />
+        <figcaption>{image.alt}</figcaption>
+      </figure>
+    )
+  }
+
   return (
     <figure className={`story-illustration story-illustration-${layout}`} data-no-turn>
       <button type="button" className="story-image-button" aria-label={`Роздивитися: ${image.alt}`} onClick={() => setOpen(true)}>

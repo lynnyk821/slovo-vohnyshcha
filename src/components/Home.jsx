@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import CodeSlots from './CodeSlots.jsx'
 import Trail from './Trail.jsx'
+import Tour from './Tour.jsx'
 import { STORIES } from '../stories.js'
 import { readingProgress } from '../lib/journey.js'
 
@@ -48,15 +49,16 @@ export default function Home({ vault, chapters, state, unlock, open, reset, camp
   const story = stories.find((s) => s.id === active) ?? stories[0]
 
   return (
-    <main className="home-screen h-screen-safe">
+    <main className="home-screen h-screen-safe" data-tour={story.sealed ? undefined : ''}>
       <StoryPage key={story.id} story={story} data={vault.stories[story.id]} chapters={chapters[story.id] ?? {}} state={state} unlock={unlock} open={open} reset={reset} showReset={Object.keys(state.keys).length > 0 && !story.sealed} trailCompletion={trailCompletion} />
       <footer className="home-foot">
-        {!story.sealed && (Object.keys(state.bag ?? {}).length > 0 || Object.values(chapters[story.id] ?? {}).some((ch) => ch.side)) && <button type="button" className="home-camp" onClick={() => camp(story.id)}>Рюкзак</button>}
+        {!story.sealed && (Object.keys(state.bag ?? {}).length > 0 || Object.values(chapters[story.id] ?? {}).some((ch) => ch.side)) && <button type="button" className="home-camp" onClick={() => camp(story.id)}>Інвентар</button>}
         {stories.length > 1 && <nav className="home-stories" aria-label="Історії">{stories.map((s) => <button key={s.id} type="button" onClick={() => setActive(s.id)} aria-current={story.id === s.id ? 'page' : undefined} aria-label={s.title} title={s.title} />)}</nav>}
         {!story.sealed && Object.keys(state.keys).some((key) => key.startsWith(`${story.id}:`)) && <button type="button" className="home-reset" onClick={() => {
         if (window.confirm(`Почати «${story.title}» спочатку? На цьому пристрої забудуться її відкриті глави, вибори й зібране. Руни доведеться ввести ще раз.`)) reset(story.id)
         }}><span>Почати спочатку</span></button>}
       </footer>
+      {!story.sealed && <Tour />}
     </main>
   )
 }

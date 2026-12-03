@@ -26,19 +26,24 @@ function smooth(points) {
   }
 }
 
-export function mainTrail(a, b, id) {
+// flip: мапа стоїть вертикально (телефон). Точки рахуються так само, «вздовж» і «поперек»,
+// а на екран лягають із поміняними x і y.
+const swap = (p) => ({ x: p.y, y: p.x })
+
+export function mainTrail(a, b, id, flip = false) {
   const dx = b.x - a.x
   const dy = b.y - a.y
   const sway = (chance(id, 'sway') - 0.5) * 28
-  return smooth([a,
+  const points = [a,
     { x: a.x + dx * 0.26, y: a.y + dy * 0.08 + sway },
     { x: a.x + dx * (0.48 + chance(id, 'middle') * 0.09), y: a.y + dy * 0.53 - sway },
-    { x: a.x + dx * 0.78, y: a.y + dy * 0.92 + sway * 0.5 }, b])
+    { x: a.x + dx * 0.78, y: a.y + dy * 0.92 + sway * 0.5 }, b]
+  return smooth(flip ? points.map(swap) : points)
 }
 
 // Побічна стежка: одна плавна дуга від краю глави до краю побічної, з легким вигином убік.
-export function sideTrail(a, b, id, via) {
-  if (via) return smooth([a, via, b])
+export function sideTrail(a, b, id, via, flip = false) {
   const bend = (chance(id, 'bend') - 0.5) * 36
-  return smooth([a, { x: (a.x + b.x) / 2 + bend, y: (a.y + b.y) / 2 }, b])
+  const points = via ? [a, via, b] : [a, { x: (a.x + b.x) / 2 + bend, y: (a.y + b.y) / 2 }, b]
+  return smooth(flip ? points.map(swap) : points)
 }

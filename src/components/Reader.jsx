@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { ORDINALS, flowBlocks, inline, tidy, unfold } from '../lib/text.js'
 import Choice from './Choice.jsx'
 import StoryImage from './StoryImage.jsx'
+import { loadImages } from '../lib/images.js'
 import Loot from './Loot.jsx'
 import Fight from './Fight.jsx'
 import Riddle from './Riddle.jsx'
@@ -41,7 +42,15 @@ export default function Reader({ storyId, chapter, state, patch, onExit, onFinal
   const [hover, setHover] = useState(0) // -1 курсор у зоні «назад», 1 у зоні «далі»
 
   const { items, pending, blocked } = useMemo(() => unfold(flowBlocks(chapter.pages[page]), state.choices, state.won), [chapter, page, state.choices, state.won])
-  const resolveImage = (image) => image && ({ ...image, src: chapter.images?.[image.id] ?? image.src })
+  // картинки глави підтягуються окремим файлом, поки читається текст
+  const [loaded, setLoaded] = useState(null)
+  useEffect(() => {
+    let alive = true
+    loadImages(chapter).then((images) => { if (alive && images) setLoaded(images) })
+    return () => { alive = false }
+  }, [chapter])
+  const images = loaded ? { ...chapter.images, ...loaded } : chapter.images
+  const resolveImage = (image) => image && ({ ...image, src: images?.[image.id] ?? image.src })
   const background = resolveImage(chapter.backgrounds?.[page])
   const readingItems = items.filter((item) => item.t !== 'scene')
   const question = items.find((item) => item.t === 'ask')?.choice
@@ -193,6 +202,22 @@ export default function Reader({ storyId, chapter, state, patch, onExit, onFinal
     }
   }
 
+  // На телефоні сторінку можна перегорнути й свайпом: справа наліво далі, зліва направо назад.
+  const swipe = useRef(null)
+  function onTouchStart(e) {
+    const t = e.touches[0]
+    swipe.current = e.touches.length === 1 && !e.target.closest('.fight-arena, dialog') ? { x: t.clientX, y: t.clientY, at: Date.now() } : null
+  }
+  function onTouchEnd(e) {
+    const start = swipe.current
+    swipe.current = null
+    if (!start || window.visualViewport?.scale > 1.05) return // збільшила щипком: це не гортання
+    const t = e.changedTouches[0]
+    const dx = t.clientX - start.x
+    const dy = t.clientY - start.y
+    if (Date.now() - start.at < 700 && Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.6) turn(dx < 0 ? 1 : -1)
+  }
+
   function onTap(e) {
     if (e.target.closest('button, a, [data-no-turn]')) return
     if (window.getSelection()?.toString()) return
@@ -241,6 +266,8 @@ export default function Reader({ storyId, chapter, state, patch, onExit, onFinal
         <div
           ref={scroller}
           onClick={onTap}
+          onTouchStart={onTouchStart}
+          onTouchEnd={onTouchEnd}
           onScroll={measure}
           onWheel={onWheel}
           onPointerMove={(e) => {
@@ -342,7 +369,7 @@ export default function Reader({ storyId, chapter, state, patch, onExit, onFinal
 
         {!state.hintSeen && page === 0 && !showChoice && (
           <p className="pointer-events-none absolute inset-x-0 bottom-4 mx-auto w-fit rounded-full bg-paper/90 px-4 py-1.5 text-center text-xs text-muted shadow-sm fade-in">
-            торкнись праворуч, щоб гортати далі, ліворуч — назад
+            торкнись праворуч або проведи пальцем уліво, щоб гортати далі
           </p>
         )}
       </div>

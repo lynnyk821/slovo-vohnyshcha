@@ -7,7 +7,7 @@ export default function Camp({ bag, onBrew, onExit }) {
     <main className="camp h-screen-safe">
       <header className="camp-head">
         <button type="button" onClick={onExit} aria-label="До мапи">←</button>
-        <h1>Рюкзак</h1>
+        <h1>Інвентар</h1>
       </header>
       <div className="camp-body">
         <section>
