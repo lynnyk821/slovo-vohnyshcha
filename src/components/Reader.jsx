@@ -2,6 +2,10 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { ORDINALS, flowBlocks, inline, tidy, unfold } from '../lib/text.js'
 import Choice from './Choice.jsx'
 import StoryImage from './StoryImage.jsx'
+import Loot from './Loot.jsx'
+import Fight from './Fight.jsx'
+import Riddle from './Riddle.jsx'
+import { add } from '../lib/game.js'
 
 function Para({ block, first }) {
   const isNote = /^«.*»$/.test(block.x)
@@ -36,7 +40,7 @@ export default function Reader({ storyId, chapter, state, patch, onExit, onFinal
   const wheel = useRef({ sum: 0, at: 0, edge: 0 })
   const [hover, setHover] = useState(0) // -1 курсор у зоні «назад», 1 у зоні «далі»
 
-  const { items, pending } = useMemo(() => unfold(flowBlocks(chapter.pages[page]), state.choices), [chapter, page, state.choices])
+  const { items, pending, blocked } = useMemo(() => unfold(flowBlocks(chapter.pages[page]), state.choices, state.won), [chapter, page, state.choices, state.won])
   const resolveImage = (image) => image && ({ ...image, src: chapter.images?.[image.id] ?? image.src })
   const background = resolveImage(chapter.backgrounds?.[page])
   const readingItems = items.filter((item) => item.t !== 'scene')
@@ -52,9 +56,8 @@ export default function Reader({ storyId, chapter, state, patch, onExit, onFinal
     patch((s) => ({
       pos: { ...s.pos, [slot]: page },
       ...(chapter.side ? {} : { lastRead: { ...s.lastRead, [storyId]: n } }),
-      ...(page === total - 1 && !pending ? { done: { ...s.done, [slot]: true } } : {}),
     }))
-  }, [page, pending, slot, total, patch])
+  }, [page, pending, blocked, slot, total, patch])
 
   useLayoutEffect(() => {
     const el = scroller.current
@@ -72,14 +75,20 @@ export default function Reader({ storyId, chapter, state, patch, onExit, onFinal
     returnTo.current = null
   }, [page, showChoice])
 
-  const measure = useCallback(() => {
+  // Главу пройдено, лише коли останню сторінку догорнуто до самого низу
+  // (і на ній не лишилось ні вибору, ні невиграного бою).
+  const canFinish = useRef(false)
+  canFinish.current = page === total - 1 && !pending && !blocked && !showChoice
+  const measure = useCallback((allowFinish = true) => {
     const el = scroller.current
     if (!el) return
-    setMore(el.scrollHeight - el.scrollTop - el.clientHeight > 12)
+    const left = el.scrollHeight - el.scrollTop - el.clientHeight
+    setMore(left > 12)
     setCanUp(el.scrollTop > 12)
-  }, [])
+    if (allowFinish && canFinish.current && left <= 24) patch((s) => (s.done[slot] ? {} : { done: { ...s.done, [slot]: true } }))
+  }, [patch, slot])
   useEffect(() => {
-    measure()
+    measure(false) // сторінка ще проявляється: зараз тільки міряємо
     const t = setTimeout(measure, 700)
     window.addEventListener('resize', measure)
     return () => {
@@ -111,6 +120,9 @@ export default function Reader({ storyId, chapter, state, patch, onExit, onFinal
           el.scrollBy({ top: step, behavior: 'smooth' })
         } else if (pending) {
           setChoicePage(page)
+        } else if (blocked) {
+          setNudge(true)
+          setTimeout(() => setNudge(false), 450)
         } else if (!isLast) {
           setChoicePage(null)
           setPage((p) => p + 1)
@@ -122,7 +134,7 @@ export default function Reader({ storyId, chapter, state, patch, onExit, onFinal
         setPage((p) => p - 1)
       }
     },
-    [pending, isLast, page, state.hintSeen, patch, showChoice, hasContext],
+    [pending, blocked, isLast, page, state.hintSeen, patch, showChoice, hasContext],
   )
 
   useEffect(() => {
@@ -261,13 +273,18 @@ export default function Reader({ storyId, chapter, state, patch, onExit, onFinal
                   <button type="button" className="choice-enter" onClick={() => setChoicePage(page)}>Зробити вибір</button>
                 </div>
               )
+              if (b.t === 'loot') return <Loot key={`loot-${b.id}`} loot={b} taken={state.taken} onTake={(id, index, item) => patch((s) => (s.taken[`${id}:${index}`] ? {} : { taken: { ...s.taken, [`${id}:${index}`]: true }, bag: add(s.bag, item) }))} />
+              if (b.t === 'fight') return <Fight key={`fight-${b.id}`} fight={b} image={resolveImage(b.image)} won={Boolean(state.won[b.id])} bag={state.bag}
+                onDrink={(id) => patch((s) => ({ bag: add(s.bag, id, -1) }))}
+                onWin={(fight) => patch((s) => (s.won[fight.id] ? {} : { won: { ...s.won, [fight.id]: true }, bag: fight.drop.reduce((bag, d) => add(bag, d.item, d.n), s.bag) }))} />
+              if (b.t === 'riddle') return <Riddle key={`riddle-${b.id}`} riddle={b} solved={Boolean(state.won[b.id])} onSolve={(riddle) => patch((s) => (s.won[riddle.id] ? {} : { won: { ...s.won, [riddle.id]: true } }))} />
               if (b.t === 'picked') return <Picked key={`picked-${b.id}`} id={b.id} label={b.label} />
               const first = firstPara
               firstPara = false
               return <Para key={i} block={b} first={first} />
             })}
 
-            {isLast && !pending && (
+            {isLast && !pending && !blocked && (
               <div className="reader-ending reader-break text-center fade-up" data-no-turn>
                 <span className="reader-ending-mark" aria-hidden />
                 {chapter.ending && <p className="!mt-6 italic text-ink-soft !text-base">{tidy(chapter.ending)}</p>}

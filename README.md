@@ -9,6 +9,8 @@
 - Фінальна глава шифрується ключем, складеним з усіх чотирьох.
 - Прогрес і вибори зберігаються в `localStorage`.
 
+Стежка має плавні вигини: прочитані переходи теплі, наступні губляться в тумані, побічні позначені рунами. Після нового завершення глави при поверненні на мапу один раз пробігає іскра; режим зменшення руху її вимикає. Обкладинку побічної глави можна задати полем `cover` у її шапці — вона шифрується разом із текстом і з’являється лише на відкритій стежці.
+
 ## Команди
 
 ```
@@ -42,3 +44,7 @@ npm run build
 1. Тека `content/<id>/` з главами і `secrets.json` (формат описано на початку `scripts/encrypt.mjs`).
 2. Запис у `src/stories.js`: назва, емблема, чи ховати до першого коду.
 3. `npm run encrypt`, коміт, пуш.
+
+## Музика
+
+На сайті грає музика Kevin MacLeod (incompetech.com): «Suonatore di Liuto», «Teller of the Tales», «Folk Round», «Achaidh Cheide», «Virtutes Instrumenti», «Minstrel Guild», «Thatched Villagers», «Dark Times», «Skye Cuillin», «Midnight Tale», «Wounded», «Thief in the Night», «Five Armies». Ліцензія [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/). Файли перекодовано у 112 кбіт/с. Що де грає, задано в `src/music.js`.

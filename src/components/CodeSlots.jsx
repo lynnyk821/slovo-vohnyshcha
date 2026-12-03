@@ -1,21 +1,22 @@
 import { useEffect, useRef, useState } from 'react'
-import { GLYPHS } from './Stone.jsx'
 import { normalizeCode } from '../lib/crypto.js'
 import CarvedLetter from './CarvedLetter.jsx'
 
 const LENGTH = 8
 
-// Вісім комірок із рунами, яких ще не прочитано. Літера, яку вона вводить,
-// стає на місце руни. Восьма літера відправляє код сама, кнопки немає.
+// Порожня дошка з вісьмома ледь помітними зарубками. Літера, яку вона вводить,
+// вирізається над своєю зарубкою. Восьма літера відправляє код сама, кнопки немає.
 export default function CodeSlots({ onSubmit, busy, status, stamp }) {
   const [code, setCode] = useState('')
   const [focused, setFocused] = useState(false)
+  const [wrong, setWrong] = useState(false) // дошка здригається, коли руни не підійшли
   const input = useRef(null)
 
   // Після відповіді комірки очищаються.
   useEffect(() => {
     if (!status) return
-    const t = setTimeout(() => setCode(''), status === 'bad' ? 650 : 800)
+    setWrong(status === 'bad')
+    const t = setTimeout(() => { setCode(''); setWrong(false) }, status === 'bad' ? 650 : 800)
     if (status !== 'bad') input.current?.blur()
     return () => clearTimeout(t)
   }, [status, stamp])
@@ -28,7 +29,7 @@ export default function CodeSlots({ onSubmit, busy, status, stamp }) {
   }
 
   return (
-    <div className={`rune-tablet mx-auto w-fit ${status === 'bad' ? 'shake' : ''}`}>
+    <div className={`rune-tablet mx-auto w-fit ${wrong ? 'shake' : ''}`}>
     <form
       onSubmit={(e) => {
         e.preventDefault()
@@ -48,13 +49,7 @@ export default function CodeSlots({ onSubmit, busy, status, stamp }) {
               className={`rune-slot ${busy ? 'slot-listen' : ''}`}
               style={busy ? { animationDelay: `${i * 70}ms` } : undefined}
             >
-              {ch ? (
-                <CarvedLetter key={ch} value={ch} bad={status === 'bad'} />
-              ) : (
-                <svg viewBox="-2 -2 12 18" className="rune-placeholder h-7" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="butt" strokeLinejoin="miter">
-                  <path d={GLYPHS[(i * 3 + 1) % GLYPHS.length]} />
-                </svg>
-              )}
+              {ch && <CarvedLetter key={ch} value={ch} />}
             </span>
           )
         })}
@@ -73,6 +68,12 @@ export default function CodeSlots({ onSubmit, busy, status, stamp }) {
         autoComplete="off"
         spellCheck={false}
         enterKeyHint="go"
+        name="runes"
+        inputMode="text"
+        data-1p-ignore
+        data-lpignore="true"
+        data-bwignore
+        data-form-type="other"
         maxLength={24}
         className="absolute inset-0 h-full w-full cursor-text opacity-0 text-base"
       />

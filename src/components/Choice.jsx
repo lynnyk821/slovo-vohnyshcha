@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { tidy } from '../lib/text.js'
+import { GLYPHS } from './Stone.jsx'
 
 export default function Choice({ choice, onPick, nudge }) {
   const heading = useRef(null)
@@ -21,11 +22,15 @@ export default function Choice({ choice, onPick, nudge }) {
           {tidy(choice.prompt)}
         </h1>
         <div className="choice-options">
-          {choice.options.map((option) => (
-            <button key={option.id} type="button" className="choice-option" onClick={() => onPick(choice.id, option.id)}>
-              <span className="choice-option-mark" aria-hidden="true">◇</span>
-              <span>{tidy(option.label)}</span>
-            </button>
+          {choice.options.map((option, index) => (
+            <span key={option.id} className="choice-plank" data-cut={index % 3}>
+              <button type="button" className="choice-option" onClick={() => onPick(choice.id, option.id)}>
+                <svg className="choice-option-mark" viewBox="-2 -2 12 18" fill="none" stroke="currentColor" strokeWidth="1.3" aria-hidden="true">
+                  <path d={GLYPHS[(index * 5 + choice.id.length) % GLYPHS.length]} />
+                </svg>
+                <span>{tidy(option.label)}</span>
+              </button>
+            </span>
           ))}
         </div>
       </div>

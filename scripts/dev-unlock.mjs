@@ -1,7 +1,8 @@
 // Лише для локальної перевірки: складає src/data/dev-unlock.json із ключами всіх глав,
-// щоб не вводити коди руками. Файл у .gitignore і в збірку для сайту не потрапляє.
+// щоб не вводити коди руками. Основні глави позначаються прочитаними (інакше не видно
+// побічних стежок), а самі побічні стежки треба пройти по-справжньому. Файл у .gitignore і в збірку для сайту не потрапляє.
 //   node scripts/dev-unlock.mjs   →   відкрити http://localhost:.../?unlock
-import { readFile, writeFile, readdir } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
 import { deriveKey, fromB64, normalizeCode, toB64 } from '../src/lib/crypto.js'
 
 const root = new URL('..', import.meta.url)
@@ -13,10 +14,6 @@ for (const sid of Object.keys(vault.stories)) {
   for (const [i, code] of codes.entries()) {
     keys[`${sid}:${i + 1}`] = toB64(await deriveKey(normalizeCode(code), fromB64(vault.salt)))
     done[`${sid}:${i + 1}`] = true
-  }
-  for (const file of await readdir(new URL(`content/${sid}/`, root))) {
-    const side = file.match(/^side-([a-z0-9-]+)\.md$/)
-    if (side) done[`${sid}:${side[1]}`] = true
   }
 }
 await writeFile(new URL('src/data/dev-unlock.json', root), JSON.stringify({ keys, done }) + '\n')

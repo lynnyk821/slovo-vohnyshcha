@@ -5,3 +5,5 @@ content/
 .DS_Store
 .playwright-mcp
 src/data/dev-unlock.json
+src/assets/music/local/*
+!src/assets/music/local/README.md

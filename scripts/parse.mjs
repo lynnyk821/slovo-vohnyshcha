@@ -31,6 +31,21 @@
 // Текст варіанту.
 // [end]
 //
+// [loot mill] Що лежить біля млина   (кімната з речами: кожну забирають тапом)
+// [thing herb] Пучок чебрецю          (herb = ресурс із src/lib/game.js)
+// [thing spirit] Пляшка оковитої
+// [end]
+//
+// [fight drowner hp=5 lives=3 speed=1300 drop=brain:1,herb:1] Утопець
+//                        (image=images/drowner.webp ставить ілюстрацію потвори: бʼють просто по ній)
+//                        (бій тапами; далі сторінка не гортається, поки не перемогла.
+//                         boss=1 позначає боса: довший бій, зілля особливо доречні)
+//
+// [riddle home] Текст загадки        (бос, якого не вбити: далі не пустить, поки не відгадано)
+// [answer] Хибна відповідь | Що він на це каже
+// [answer ok] Правильна відповідь
+// [end]
+//
 // [if tone=kind]         (рядок-відлуння вибору з будь-якої попередньої глави)
 // Абзац тільки для цього варіанту.
 // [end]
@@ -75,6 +90,7 @@ function parseBlocks(text, where) {
   let choice = null
   let target = root
   let cond = null
+  let loot = null
   let para = []
 
   const flush = () => {
@@ -103,6 +119,35 @@ function parseBlocks(text, where) {
       choice = { t: 'choice', id: mm[1], prompt: mm[2], options: [] }
       root.push(choice)
       target = null
+    } else if ((mm = line.match(/^\[loot\s+([\w-]+)\]\s*(.*)$/))) {
+      flush()
+      if (choice || cond || loot) throw new Error(`${where}: [loot] усередині іншого блоку`)
+      loot = { t: 'loot', id: mm[1], prompt: mm[2], things: [] }
+      root.push(loot)
+      target = null
+    } else if ((mm = line.match(/^\[riddle\s+([\w-]+)\]\s*(.+)$/))) {
+      flush()
+      if (choice || cond || loot) throw new Error(`${where}: [riddle] усередині іншого блоку`)
+      loot = { t: 'riddle', id: mm[1], prompt: mm[2], things: [] }
+      root.push(loot)
+      target = null
+    } else if ((mm = line.match(/^\[answer(\s+ok)?\]\s*(.+)$/))) {
+      if (loot?.t !== 'riddle') throw new Error(`${where}: [answer] поза [riddle]`)
+      const [label, taunt = ''] = mm[2].split('|').map((part) => part.trim())
+      loot.things.push({ label, ok: Boolean(mm[1]), taunt })
+    } else if ((mm = line.match(/^\[thing\s+([\w-]+)\]\s*(.+)$/))) {
+      if (loot?.t !== 'loot') throw new Error(`${where}: [thing] поза [loot]`)
+      loot.things.push({ item: mm[1], label: mm[2] })
+    } else if ((mm = line.match(/^\[fight\s+([\w-]+)((?:\s+[\w-]+=[\w:,.\/-]+)*)\]\s*(.+)$/))) {
+      flush()
+      if (choice || cond || loot) throw new Error(`${where}: [fight] усередині іншого блоку`)
+      const opts = Object.fromEntries(mm[2].trim().split(/\s+/).filter(Boolean).map((pair) => pair.split('=')))
+      root.push({
+        t: 'fight', id: mm[1], name: mm[3], hp: Number(opts.hp ?? 4), lives: Number(opts.lives ?? 3),
+        speed: Number(opts.speed ?? 1300), boss: opts.boss === '1',
+        ...(opts.image ? { image: { file: opts.image, alt: mm[3] } } : {}),
+        drop: (opts.drop ?? '').split(',').filter(Boolean).map((pair) => { const [item, n] = pair.split(':'); return { item, n: Number(n ?? 1) } }),
+      })
     } else if ((mm = line.match(/^\[image\s+([^\]]+)\]\s*(.*)$/))) {
       flush()
       if (!choice || choice.options.length || choice.image) {
@@ -124,10 +169,13 @@ function parseBlocks(text, where) {
       target = cond.blocks
     } else if (line === '[end]') {
       flush()
-      if (!choice && !cond) throw new Error(`${where}: зайвий [end]`)
+      if (!choice && !cond && !loot) throw new Error(`${where}: зайвий [end]`)
+      if (loot && !loot.things.length) throw new Error(`${where}: у [loot] немає речей`)
+      if (loot?.t === 'riddle' && loot.things.filter((a) => a.ok).length !== 1) throw new Error(`${where}: у загадки має бути рівно одна відповідь [answer ok]`)
       if (choice && choice.options.length < 2) throw new Error(`${where}: у виборі менше двох варіантів`)
       choice = null
       cond = null
+      loot = null
       target = root
     } else {
       if (!target) throw new Error(`${where}: текст між [choice] і першим [option]`)
@@ -135,6 +183,6 @@ function parseBlocks(text, where) {
     }
   }
   flush()
-  if (choice || cond) throw new Error(`${where}: блок не закрито через [end]`)
+  if (choice || cond || loot) throw new Error(`${where}: блок не закрито через [end]`)
   return root
 }
