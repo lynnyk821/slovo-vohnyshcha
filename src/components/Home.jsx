@@ -32,7 +32,7 @@ function StoryPage({ story, data, chapters, state, unlock, open, reset, showRese
         {story.intro && <p className="home-intro">{story.intro}</p>}
       </header>
       {story.sealed ? <div className="home-sealed"><p>Ця стежка ще попереду.</p></div> : (
-        <Trail storyId={story.id} count={data?.count ?? 0} chapters={chapters} previews={story.previews} trail={story.trail} sides={data?.sides} state={state} progress={progress} completion={trailCompletion} onOpen={(n) => open(story.id, n)} />
+        <Trail storyId={story.id} count={data?.count ?? 0} chapters={chapters} previews={story.previews} trail={story.trail} sides={data?.sides} sealed={Boolean(data?.sealed)} state={state} progress={progress} completion={trailCompletion} onOpen={(n) => open(story.id, n)} />
       )}
       <div className="home-code">
         <CodeSlots onSubmit={submit} busy={busy} status={msg?.status} stamp={msg?.at} />

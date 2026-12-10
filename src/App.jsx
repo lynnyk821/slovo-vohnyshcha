@@ -19,6 +19,12 @@ function initialState() {
   if (!devUnlock || !new URLSearchParams(window.location.search).has('unlock')) return state
   return { ...state, keys: { ...state.keys, ...devUnlock.keys }, done: { ...state.done, ...devUnlock.done }, hintSeen: true }
 }
+// Печатки фіналів: src/data/seal.json ({ "історія": "base64" }) зʼявляється на сайті, лише коли автор
+// знімає печатку (GitHub Actions → «Відкрити фінал»). Поки файла немає, фінал запечатаної історії закритий.
+const seals = {
+  ...Object.values(import.meta.glob('./data/seal.json', { eager: true, import: 'default' }))[0],
+  ...(devUnlock && new URLSearchParams(window.location.search).has('unlock') ? devUnlock.seals : {}),
+}
 const range = (count) => Array.from({ length: count }, (_, i) => i + 1)
 
 // Відкриває все, що можна відкрити збереженими ключами.
@@ -47,8 +53,9 @@ async function openAll(keys) {
       if (payload) chapters[sid][id] = { ...spread(payload), imageKey: key }
     }
     const all = range(story.count).map((n) => good[`${sid}:${n}`])
-    if (story.final && all.every(Boolean)) {
-      const key = await combineKeys(all.map(fromB64))
+    const seal = story.sealed ? seals[sid] : null
+    if (story.final && all.every(Boolean) && (!story.sealed || seal)) {
+      const key = await combineKeys([...all, ...(seal ? [seal] : [])].map(fromB64))
       const payload = await decryptJson(key, story.final)
       if (payload) chapters[sid][story.count + 1] = { ...spread(payload), imageKey: key }
     }

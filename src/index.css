@@ -31,6 +31,16 @@
   --cover-empty: linear-gradient(140deg, #e1e5df, #d2d8d0);
   --cover-empty-ink: #859287;
   --trail-mist: #e0e6dc;
+  /* фінал: ніч над долиною й вогнище (у темній темі ніч трохи глибша) */
+  --finale-night-rgb: 14 19 24;
+  --finale-under: #11171b;
+  --finale-frost: #d6e4e8;
+  --finale-frost-glow: rgb(170 205 220 / 45%);
+  --finale-flame: #ffc36b;
+  --finale-flame-hot: #fff0c9;
+  --finale-flame-glow: rgb(255 140 40 / 70%);
+  --finale-fire-rgb: 255 128 38;
+  --finale-ink: #eadfc8;
 }
 
 /* Темна тема: вечір біля вогнища. Вмикається атрибутом data-theme на <html>
@@ -59,6 +69,15 @@
   --cover-empty: linear-gradient(140deg, #2f3a3c, #232c2e);
   --cover-empty-ink: #7f8f8a;
   --trail-mist: #8d9b98;
+  --finale-night-rgb: 9 13 17;
+  --finale-under: #0b0f12;
+  --finale-frost: #cbdbe0;
+  --finale-frost-glow: rgb(150 190 210 / 40%);
+  --finale-flame: #ffbd5e;
+  --finale-flame-hot: #ffedc2;
+  --finale-flame-glow: rgb(255 130 30 / 70%);
+  --finale-fire-rgb: 255 120 30;
+  --finale-ink: #e2d6bd;
 }
 
 html, body, #root { height: 100%; }
@@ -160,6 +179,50 @@ button { font: inherit; color: inherit; cursor: pointer; }
   50% { text-shadow: 0 0 16px rgb(175 190 174 / 0.55); }
 }
 .ember-glow { animation: ember-glow 3.4s ease-in-out infinite; }
+
+/* --- фінал: ніч над долиною, вогнище, іній на рунах, іскри --- */
+.finale-screen { position: relative; isolation: isolate; background: var(--finale-under); color: var(--finale-ink); }
+:root:has(.finale-screen), :root:has(.finale-screen) body { background: var(--finale-under); }
+.finale-screen::before { content: ''; position: absolute; z-index: -2; inset: 0; pointer-events: none;
+  background-image: linear-gradient(to bottom, rgb(var(--finale-night-rgb) / 70%), rgb(var(--finale-night-rgb) / 55%) 40%, rgb(var(--finale-night-rgb) / 82%)), url('/images/backgrounds/home-v2.webp');
+  background-size: cover; background-position: 55% center; filter: saturate(0.75); animation: fade-in 2.4s ease both; }
+/* світло вогнища знизу: дихає й тремтить, а коли фраза складена, розгоряється */
+.finale-fire { position: absolute; z-index: -1; inset: auto -20% -18% -20%; height: 70%; pointer-events: none;
+  background: radial-gradient(ellipse 22% 26% at 50% 100%, rgb(var(--finale-fire-rgb) / 75%), transparent 100%), radial-gradient(ellipse 55% 65% at 50% 100%, rgb(var(--finale-fire-rgb) / 50%), rgb(var(--finale-fire-rgb) / 16%) 50%, transparent 78%);
+  mix-blend-mode: screen; opacity: 0.8; transition: opacity 2.5s ease, transform 2.5s ease; transform-origin: 50% 100%; animation: finale-flicker 3.1s ease-in-out infinite; }
+.finale-screen.is-blazing .finale-fire { opacity: 1; transform: scaleY(1.2); }
+@keyframes finale-flicker { 0%, 100% { filter: brightness(1); } 30% { filter: brightness(1.12); } 55% { filter: brightness(0.92); } 75% { filter: brightness(1.06); } }
+.finale-sparks { position: absolute; z-index: -1; inset: 0; pointer-events: none; opacity: 0.35; transition: opacity 2s ease; }
+.finale-sparks.is-lit { opacity: 0.7; }
+.finale-screen.is-blazing .finale-sparks { opacity: 1; }
+.finale-sparks i { position: absolute; bottom: -2%; width: var(--size); height: var(--size); border-radius: 50%;
+  background: var(--finale-flame-hot); box-shadow: 0 0 6px 2px var(--finale-flame-glow); opacity: 0; animation: finale-spark linear infinite both; }
+@keyframes finale-spark {
+  0% { transform: translate(0, 0) scale(1); opacity: 0; }
+  10% { opacity: 1; }
+  70% { opacity: 0.8; }
+  100% { transform: translate(var(--drift), -78vh) scale(0.3); opacity: 0; }
+}
+/* руни зʼявляються холодними, ніби їх вивів іній */
+.finale-row { animation: finale-rise 1.4s ease both; }
+@keyframes finale-rise { from { opacity: 0; transform: translateY(10px); filter: blur(6px); } to { opacity: 1; transform: none; filter: blur(0); } }
+.finale-rune { color: var(--finale-frost); text-shadow: 0 0 12px var(--finale-frost-glow); transition: color 1.6s ease, text-shadow 1.6s ease, opacity 1.8s ease, transform 2.2s ease, filter 1.8s ease; }
+/* літери фрази розгоряються жаром */
+.finale-rune.is-lit { color: var(--finale-flame); text-shadow: 0 0 10px var(--finale-flame-glow), 0 0 28px rgb(var(--finale-fire-rgb) / 35%); }
+/* решта тане й осипається попелом */
+.finale-rune.is-ash { opacity: 0; transform: translateY(0.45em) scale(0.92); filter: blur(4px); }
+/* за фразою, коли вона складена, розливається тепле світло */
+.finale-halo { position: absolute; z-index: -1; inset: -40% -30%; pointer-events: none; background: radial-gradient(ellipse 50% 45% at 50% 50%, rgb(var(--finale-fire-rgb) / 30%), transparent 70%); opacity: 0; transform: scale(0.6); transition: opacity 2.4s ease, transform 2.4s ease; }
+.finale-screen.is-blazing .finale-halo { opacity: 1; transform: none; }
+.finale-phrase { color: var(--finale-flame); text-shadow: 0 0 10px var(--finale-flame-glow), 0 0 28px rgb(var(--finale-fire-rgb) / 35%); }
+.finale-phrase.is-burning { animation: finale-burn 3.2s ease-in-out infinite; }
+@keyframes finale-burn {
+  0%, 100% { color: var(--finale-flame); text-shadow: 0 0 10px var(--finale-flame-glow), 0 0 28px rgb(var(--finale-fire-rgb) / 35%); }
+  45% { color: var(--finale-flame-hot); text-shadow: 0 0 14px var(--finale-flame-glow), 0 0 44px rgb(var(--finale-fire-rgb) / 55%), 0 0 80px rgb(var(--finale-fire-rgb) / 25%); }
+  70% { color: var(--finale-flame); text-shadow: 0 0 8px var(--finale-flame-glow), 0 0 30px rgb(var(--finale-fire-rgb) / 40%); }
+}
+.finale-actions button { border: 0; background: none; padding: 0.3rem 0.1rem; font-family: var(--font-display); font-size: 1.2rem; font-style: italic; color: var(--finale-ink); text-decoration: underline dotted; text-underline-offset: 5px; text-decoration-color: rgb(var(--finale-fire-rgb) / 60%); cursor: pointer; text-shadow: 0 1px 4px rgb(var(--finale-night-rgb)); }
+.finale-actions button:hover, .finale-actions button:focus-visible { color: var(--finale-flame); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }

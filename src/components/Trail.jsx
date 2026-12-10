@@ -21,7 +21,7 @@ function Lock() {
   return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.3" aria-hidden><path d="M7 10V7a5 5 0 0 1 10 0v3M5 10h14v11H5zM12 14v3" /></svg>
 }
 
-export default function Trail({ storyId, count, chapters, previews = [], trail = [], sides = {}, state, progress, completion, onOpen }) {
+export default function Trail({ storyId, count, chapters, previews = [], trail = [], sides = {}, sealed = false, state, progress, completion, onOpen }) {
   const scroller = useRef(null)
   const [room, setRoom] = useState(DESIGN)
   const [span, setSpan] = useState(0)
@@ -50,6 +50,8 @@ export default function Trail({ storyId, count, chapters, previews = [], trail =
   // Побічні глави: видно лише ті, до яких уже можна піти (основну главу дочитано,
   // попередню побічну теж). Стають збоку від своєї глави, на її висоті, де стежка відходить.
   const taken = {}
+  // уже розставлені побічні: дві побічні однієї глави не мають лягати одна на одну
+  const placed = []
   // Решта стоять безіменними уламками: видно, що стежка є, але не видно куди.
   const extras = Object.entries(sides).filter(([, side]) => side.after >= 1 && side.after <= count).map(([id, side]) => {
     const opened = chapters[id]
@@ -74,17 +76,28 @@ export default function Trail({ storyId, count, chapters, previews = [], trail =
     // …і відсувається далі від своєї глави, доки не перестане зачіпати обкладинки й підписи глав
     // (обкладинка з підписом і уламок побічної мають різні розміри вздовж і поперек стежки)
     const hits = vertical
-      ? (x, y) => nodes.some((node) => x + 66 > node.x - 52 && x - 34 < node.x + 112 && y + 76 > node.y - 86 && y - 76 < node.y + 86)
+      ? (x, y) => nodes.some((node) => x + 66 > node.x - 52 && x - 34 < node.x + 134 && y + 76 > node.y - 86 && y - 76 < node.y + 86)
       : (x, y) => nodes.some((node) => x + 78 > node.x - 84 && x - 78 < node.x + 96 && y + 76 > node.y - 54 && y - 34 < node.y + 116)
     const start = Math.max(edge[0], Math.min(edge[1], origin.y + dir * (low - high) * (0.56 + chance(id, 'y') * 0.16) - (dir < 0 && !vertical ? 22 : 0)))
+    // уламок побічної з підписом: вздовж стежки й поперек (на вертикальній мапі осі поміняні)
+    const crowded = vertical
+      ? (x, y) => placed.some((p) => Math.abs(p.x - x) < 112 && Math.abs(p.y - y) < 156)
+      : (x, y) => placed.some((p) => Math.abs(p.x - x) < 164 && Math.abs(p.y - y) < 118)
     let y = start
     let x = middle(y)
-    for (let step = 1; step <= 14 && hits(x, y); step++) {
+    for (let step = 1; step <= 14 && (hits(x, y) || crowded(x, y)); step++) {
       const next = start + dir * step * 9
       if (next < edge[0] || next > edge[1]) break
       y = next
       x = middle(y)
     }
+    // поперек місця не стало: сусідня побічна відступає вздовж стежки, ближче до вільного боку
+    if (crowded(x, y)) {
+      const shifts = Array.from({ length: 32 }, (_, i) => (i >> 1) * 12 + 12).map((d, i) => (i % 2 ? -d : d))
+      const free = shifts.map((d) => Math.max(70, Math.min(length - 70, x + d))).filter((cx) => !crowded(cx, y))
+      x = free.find((cx) => !hits(cx, y)) ?? free[0] ?? x
+    }
+    placed.push({ x, y })
     // стежка виходить із краю обкладинки глави й заходить у край побічної, оминаючи підписи
     const toward = x >= origin.x ? 1 : -1
     // на вертикальній мапі побічна стоїть збоку від глави: стежка виходить із бічного краю обкладинки
@@ -128,6 +141,8 @@ export default function Trail({ storyId, count, chapters, previews = [], trail =
               const done = Boolean(state.done[`${storyId}:${n}`])
               const final = n === count + 1
               const label = chapter ? tidy(chapter.title) : final ? 'Фінал' : `Глава ${roman(n)}`
+              // усі глави відкрито, а фінал ще під печаткою: його відкриває автор, коли настане час
+              const waiting = final && !chapter && sealed && nodes.slice(0, -1).every((other) => chapters[other.n])
               return (
                 <li key={n} className={`journey-node ${chapter ? 'is-open' : 'is-locked'} ${resume?.n === n && !done ? 'is-current' : ''}`} style={{ left: x - 85, top: y - 50 }}>
                   <button type="button" className="journey-chapter" disabled={!chapter} onClick={() => onOpen(n)} aria-label={chapter ? `Відкрити: ${label}` : `${label}, закрито`} aria-current={resume?.n === n ? 'step' : undefined}>
@@ -138,7 +153,7 @@ export default function Trail({ storyId, count, chapters, previews = [], trail =
                       {done && <span className="journey-complete" aria-label="прочитано">✓</span>}
                     </span></span>
                     <span className="journey-title">{label}</span>
-                    {resume?.n === n && !done ? <span className="journey-caption journey-saved" aria-label={`Місце читання: глава ${roman(n)}, сторінка ${progress.pos + 1}`}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden><path d="M18 3H6v18l6-4 6 4V3Z" /></svg>Твоє місце</span> : chapter && !done && <span className="journey-caption">відкрито</span>}
+                    {resume?.n === n && !done ? <span className="journey-caption journey-saved" aria-label={`Місце читання: глава ${roman(n)}, сторінка ${progress.pos + 1}`}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden><path d="M18 3H6v18l6-4 6 4V3Z" /></svg>Твоє місце</span> : chapter && !done ? <span className="journey-caption">відкрито</span> : waiting && <span className="journey-caption">розпалюють удвох</span>}
                   </button>
                 </li>
               )

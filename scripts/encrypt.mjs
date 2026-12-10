@@ -3,9 +3,12 @@
 //   npm run encrypt:drafts   разом із чернетками (для локальної перевірки)
 //
 // У теці кожної історії: N.md (глави) і secrets.json:
-//   { "codes": ["...", ...], "finale": { "keep": [...], "phrase": [[...], ...] } }
+//   { "codes": ["...", ...], "finale": { "keep": [...], "phrase": [[...], ...] }, "seal": "..." }
 // Глави 1..K відкриваються своїми кодами. Якщо кодів більше одного, глава K+1
 // фінальна: її ключ складається з усіх K ключів. Блок finale необов'язковий.
+// keep для кожного коду: число (стільки перших знаків) або список місць літер у порядку фрази.
+// seal (необов'язково): печатка фіналу, 32 байти в base64. З нею фінал не відкривається самими кодами,
+// поки печатку не викладуть на сайт (src/data/seal.json, кнопка «Відкрити фінал» у GitHub Actions).
 // Побічні глави (side-<id>.md) шифруються ключем, похідним від ключа глави after.
 //
 // Ілюстрації важкі, тому в src/data/vault.json лишаються тексти й обкладинки (їх видно на мапі),
@@ -95,6 +98,8 @@ async function embedImages(chapter, dir) {
   if (seen.size) chapter.images = images
 }
 
+const keptIndexes = (keep) => (Array.isArray(keep) ? keep : Array.from({ length: keep }, (_, i) => i))
+
 const dirs = (await readdir(contentDir, { withFileTypes: true })).filter((d) => d.isDirectory()).map((d) => d.name).sort()
 for (const sid of dirs) {
   const dir = new URL(`${sid}/`, contentDir)
@@ -105,14 +110,16 @@ for (const sid of dirs) {
     seenCodes.add(c)
   }
   if (secrets.finale) {
-    const kept = codes.map((c, i) => c.slice(0, secrets.finale.keep[i])).join('')
+    const kept = codes.map((c, i) => keptIndexes(secrets.finale.keep[i]).map((at) => c[at] ?? '?').join('')).join('')
     const phrase = secrets.finale.phrase.flat().join('')
     if (kept !== phrase) throw new Error(`${sid}: початки кодів не складаються у фінальну фразу`)
   }
 
   const keys = await Promise.all(codes.map((c) => deriveKey(c, salt)))
   const finalNumber = codes.length > 1 ? codes.length + 1 : null
-  const story = { count: codes.length, chapters: {}, final: null, sides: {} }
+  const seal = secrets.seal ? fromB64(secrets.seal) : null
+  if (seal && seal.length !== 32) throw new Error(`${sid}: seal має бути 32 байти в base64`)
+  const story = { count: codes.length, chapters: {}, final: null, sides: {}, ...(seal ? { sealed: true } : {}) }
   console.log(`${sid}:`)
 
   const files = (await readdir(dir)).filter((f) => f.endsWith('.md')).sort()
@@ -138,7 +145,7 @@ for (const sid of dirs) {
       story.chapters[ch.number] = blob
     } else if (ch.number === finalNumber) {
       if (secrets.finale) payload.finale = { codes, ...secrets.finale }
-      const key = await combineKeys(keys)
+      const key = await combineKeys(seal ? [...keys, seal] : keys)
       await splitImages(payload, key, `${sid}-${ch.number}`)
       story.final = await encryptJson(key, payload)
     } else {

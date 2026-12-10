@@ -8,7 +8,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "encrypt": "node scripts/encrypt.mjs",
-    "encrypt:drafts": "node scripts/encrypt.mjs --drafts"
+    "encrypt:drafts": "node scripts/encrypt.mjs --drafts",
+    "voices": "node --env-file-if-exists=.env scripts/voices.mjs"
   },
   "dependencies": {
     "@fontsource-variable/literata": "^5.3.0",

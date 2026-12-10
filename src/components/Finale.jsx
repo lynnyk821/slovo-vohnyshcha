@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
-// Фінал: чотири коди, хвости гаснуть, початки складаються у фразу.
-// Етапи: 0 коди зʼявляються, 1 хвости гаснуть, 2 літери злітаються, 3 світіння.
+// Фінал: ніч над долиною, знизу світло вогнища. Чотири коди зʼявляються холодними, як іней,
+// зайві знаки тануть попелом, літери фрази розгоряються й злітаються у фразу.
+// Етапи: 0 коди зʼявляються, 1 зайве тане, літери фрази жевріють, 2 літери злітаються, 3 фраза горить.
 const reduced = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
 export default function Finale({ finale, onExit }) {
@@ -10,20 +11,26 @@ export default function Finale({ finale, onExit }) {
   const els = useRef({})
   const before = useRef(null)
 
+  // keep: скільки перших знаків коду лишається, або список місць у порядку фрази (літери розкидані)
+  const order = useMemo(
+    () => finale.keep.map((keep) => (Array.isArray(keep) ? keep : Array.from({ length: keep }, (_, i) => i))),
+    [finale],
+  )
+
   const rows = useMemo(
     () =>
       finale.codes.map((code, r) =>
-        [...code].map((ch, i) => ({ id: `${r}-${i}`, ch, kept: i < finale.keep[r] })),
+        [...code].map((ch, i) => ({ id: `${r}-${i}`, i, ch, kept: order[r].includes(i) })),
       ),
-    [finale],
+    [finale, order],
   )
 
   // ті самі літери, розкладені за словами фрази
   const lines = useMemo(() => {
-    const kept = rows.flat().filter((l) => l.kept)
+    const kept = order.flatMap((places, r) => places.map((i) => rows[r][i]))
     let k = 0
     return finale.phrase.map((words) => words.map((w) => [...w].map(() => kept[k++])))
-  }, [rows, finale])
+  }, [rows, order, finale])
 
   const snapshot = useCallback(() => {
     const m = {}
@@ -74,28 +81,47 @@ export default function Finale({ finale, onExit }) {
   }
 
   const letter = 'inline-block w-[0.84em] text-center'
+  // іскри від вогнища: місце, відхилення й темп у кожної свої, але сталі між перемальовуваннями
+  const sparks = useMemo(
+    () => Array.from({ length: 26 }, (_, i) => {
+      const r = (k) => ((Math.sin((i + 1) * 9301 + k * 49297) + 1) / 2) % 1
+      return { left: 18 + r(1) * 64, drift: (r(2) - 0.5) * 140, delay: r(3) * 7, time: 5 + r(4) * 4, size: 2 + r(5) * 3 }
+    }),
+    [],
+  )
+  // літери фрази розгоряються не разом, а одна за одною
+  const litOrder = useMemo(() => {
+    const m = {}
+    let k = 0
+    order.forEach((places, r) => places.forEach((i) => (m[`${r}-${i}`] = k++)))
+    return m
+  }, [order])
 
   return (
-    <main className="h-screen-safe flex flex-col items-center justify-center px-4 bg-paper overflow-hidden">
+    <main className={`finale-screen h-screen-safe flex flex-col items-center justify-center px-4 overflow-hidden ${stage >= 3 ? 'is-blazing' : ''}`}>
+      <div className="finale-fire" aria-hidden />
+      {!reduced() && (
+        <div className={`finale-sparks ${stage >= 1 ? 'is-lit' : ''}`} aria-hidden>
+          {sparks.map((p, i) => (
+            <i key={i} style={{ left: `${p.left}%`, '--drift': `${p.drift}px`, '--size': `${p.size}px`, animationDelay: `${p.delay}s`, animationDuration: `${p.time}s` }} />
+          ))}
+        </div>
+      )}
+
       <div
-        className="font-display font-semibold text-ink leading-[1.25] text-[clamp(2rem,10vw,3.4rem)] min-h-[5.2em] flex flex-col items-center justify-center"
+        className="relative font-display font-semibold leading-[1.25] text-[clamp(2rem,10vw,3.4rem)] min-h-[5.2em] flex flex-col items-center justify-center"
         aria-label={stage >= 2 ? finale.phrase.flat().join(' ') : undefined}
       >
+        <div className="finale-halo" aria-hidden />
         {stage < 2
           ? rows.map((row, r) => (
-              <div key={`${run}-${r}`} className="whitespace-nowrap fade-up" style={{ animationDelay: `${r * 280}ms` }}>
-                <span
-                  className={`${letter} text-muted transition-opacity duration-[1800ms]`}
-                  style={{ opacity: stage >= 1 ? 0 : 0.6 }}
-                >
-                  #
-                </span>
+              <div key={`${run}-${r}`} className="whitespace-nowrap finale-row" style={{ animationDelay: `${r * 380}ms` }}>
                 {row.map((l) => (
                   <span
                     key={l.id}
                     ref={l.kept ? setEl(l.id) : undefined}
-                    className={`${letter} transition-[opacity,color] duration-[1800ms]`}
-                    style={l.kept ? { color: stage >= 1 ? 'var(--color-ember)' : undefined } : { opacity: stage >= 1 ? 0 : 1 }}
+                    className={`${letter} finale-rune ${stage >= 1 ? (l.kept ? 'is-lit' : 'is-ash') : ''}`}
+                    style={{ transitionDelay: stage >= 1 ? `${l.kept ? litOrder[l.id] * 70 : (l.i * 53 + r * 131) % 700}ms` : '0ms' }}
                   >
                     {l.ch}
                   </span>
@@ -103,7 +129,7 @@ export default function Finale({ finale, onExit }) {
               </div>
             ))
           : lines.map((words, li) => (
-              <div key={li} className={`whitespace-nowrap text-ember ${stage >= 3 ? 'ember-glow' : ''}`}>
+              <div key={li} className={`whitespace-nowrap finale-phrase ${stage >= 3 ? 'is-burning' : ''}`}>
                 {words.map((w, wi) => (
                   <span key={wi} className="inline-block mx-[0.22em]">
                     {w.map((l) => (
@@ -118,7 +144,7 @@ export default function Finale({ finale, onExit }) {
       </div>
 
       <div
-        className={`mt-14 flex gap-6 text-sm text-muted transition-opacity duration-1000 ${stage >= 3 ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
+        className={`finale-actions relative mt-14 flex gap-6 text-sm transition-opacity duration-1000 ${stage >= 3 ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
       >
         <button
           type="button"
@@ -127,11 +153,10 @@ export default function Finale({ finale, onExit }) {
             setStage(0)
             setRun((x) => x + 1)
           }}
-          className="underline decoration-dotted underline-offset-4"
         >
           ще раз
         </button>
-        <button type="button" onClick={onExit} className="underline decoration-dotted underline-offset-4">
+        <button type="button" onClick={onExit}>
           до вогнища
         </button>
       </div>

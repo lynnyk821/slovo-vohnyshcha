@@ -1,0 +1,50 @@
+name: Відкрити фінал
+
+# Знімає печатку з фіналу історії: кладе печатку із секрету репозиторію в src/data/seal.json,
+# комітить її в main і перезапускає деплой. Запускати вручну (Actions → «Відкрити фінал» → Run workflow),
+# зокрема з застосунку GitHub на телефоні. Секрет: FINAL_SEAL_SLOVO = поле seal із content/slovo/secrets.json.
+# Після запуску на сайті все готово за хвилину-дві; читачці треба оновити сторінку.
+
+on:
+  workflow_dispatch:
+    inputs:
+      story:
+        description: Історія
+        type: choice
+        options: [slovo]
+        default: slovo
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  open:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Покласти печатку
+        env:
+          STORY: ${{ inputs.story }}
+          SEAL: ${{ secrets.FINAL_SEAL_SLOVO }}
+        run: |
+          test -n "$SEAL" || { echo "Немає секрету FINAL_SEAL_SLOVO"; exit 1; }
+          node -e '
+            const fs = require("fs")
+            const file = "src/data/seal.json"
+            const all = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : {}
+            all[process.env.STORY] = process.env.SEAL.trim()
+            fs.writeFileSync(file, JSON.stringify(all, null, 2) + "\n")
+          '
+      - name: Закомітити
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898333+github-actions[bot]@users.noreply.github.com"
+          git add src/data/seal.json
+          git diff --cached --quiet && echo "Печатку вже знято" || git commit -m "Фінал відкрито"
+          git push
+      # пуш від GITHUB_TOKEN сам деплой не запускає, тому запускаємо його явно
+      - name: Перезапустити деплой
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run deploy.yml --ref main
