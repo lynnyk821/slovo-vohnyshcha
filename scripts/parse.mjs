@@ -10,6 +10,8 @@
 // title: Назва
 // ending: Рядок наприкінці глави
 // draft: true            (необов'язково: чернетка, у збірку не йде)
+// shelf: Назва історії   (необов'язково, у главі 1: назва на полиці для історії, якої в src/stories.js
+//                         названо не можна, бо її не видно до першого коду)
 // ---
 // Абзац.
 //
@@ -46,6 +48,10 @@
 // [answer ok] Правильна відповідь
 // [end]
 //
+// [gifts warm] Підпис                (подарунки, які приймають тапом; далі не пустить, поки не прийнято всі)
+// [thing socks] Підпис кнопки | Що на це відповідають
+// [end]
+//
 // [if tone=kind]         (рядок-відлуння вибору з будь-якої попередньої глави)
 // Абзац тільки для цього варіанту.
 // [end]
@@ -78,6 +84,7 @@ export function parseChapter(src, file = '') {
     title: meta.title || '',
     ending: meta.ending || '',
     draft: meta.draft === 'true',
+    ...(meta.shelf ? { shelf: meta.shelf } : {}),
     ...(meta.cover ? { cover: { file: meta.cover, alt: meta.coverAlt || meta.title || 'Ілюстрація глави' } } : {}),
     ...(backgrounds.some(Boolean) ? { backgrounds } : {}),
     pages,
@@ -125,6 +132,12 @@ function parseBlocks(text, where) {
       loot = { t: 'loot', id: mm[1], prompt: mm[2], things: [] }
       root.push(loot)
       target = null
+    } else if ((mm = line.match(/^\[gifts\s+([\w-]+)\]\s*(.*)$/))) {
+      flush()
+      if (choice || cond || loot) throw new Error(`${where}: [gifts] усередині іншого блоку`)
+      loot = { t: 'gifts', id: mm[1], prompt: mm[2], things: [] }
+      root.push(loot)
+      target = null
     } else if ((mm = line.match(/^\[riddle\s+([\w-]+)\]\s*(.+)$/))) {
       flush()
       if (choice || cond || loot) throw new Error(`${where}: [riddle] усередині іншого блоку`)
@@ -136,8 +149,13 @@ function parseBlocks(text, where) {
       const [label, taunt = ''] = mm[2].split('|').map((part) => part.trim())
       loot.things.push({ label, ok: Boolean(mm[1]), taunt })
     } else if ((mm = line.match(/^\[thing\s+([\w-]+)\]\s*(.+)$/))) {
-      if (loot?.t !== 'loot') throw new Error(`${where}: [thing] поза [loot]`)
-      loot.things.push({ item: mm[1], label: mm[2] })
+      if (loot?.t === 'gifts') {
+        const [label, reply = ''] = mm[2].split('|').map((part) => part.trim())
+        loot.things.push({ item: mm[1], label, reply })
+      } else {
+        if (loot?.t !== 'loot') throw new Error(`${where}: [thing] поза [loot]`)
+        loot.things.push({ item: mm[1], label: mm[2] })
+      }
     } else if ((mm = line.match(/^\[fight\s+([\w-]+)((?:\s+[\w-]+=[\w:,.\/-]+)*)\]\s*(.+)$/))) {
       flush()
       if (choice || cond || loot) throw new Error(`${where}: [fight] усередині іншого блоку`)
@@ -170,7 +188,7 @@ function parseBlocks(text, where) {
     } else if (line === '[end]') {
       flush()
       if (!choice && !cond && !loot) throw new Error(`${where}: зайвий [end]`)
-      if (loot && !loot.things.length) throw new Error(`${where}: у [loot] немає речей`)
+      if (loot && !loot.things.length) throw new Error(`${where}: у [${loot.t}] немає речей`)
       if (loot?.t === 'riddle' && loot.things.filter((a) => a.ok).length !== 1) throw new Error(`${where}: у загадки має бути рівно одна відповідь [answer ok]`)
       if (choice && choice.options.length < 2) throw new Error(`${where}: у виборі менше двох варіантів`)
       choice = null

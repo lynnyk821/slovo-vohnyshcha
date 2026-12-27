@@ -6,6 +6,7 @@ import { loadImages } from '../lib/images.js'
 import Loot from './Loot.jsx'
 import Fight from './Fight.jsx'
 import Riddle from './Riddle.jsx'
+import Gifts from './Gifts.jsx'
 import { add } from '../lib/game.js'
 
 function Para({ block, first }) {
@@ -58,7 +59,7 @@ export default function Reader({ storyId, chapter, state, patch, onExit, onFinal
   const showChoice = pending && (choicePage === page || !hasContext)
   const isLast = page === total - 1
   const isFinalChapter = Boolean(chapter.finale)
-  const label = chapter.side ? 'Побічна стежка' : `Глава ${ORDINALS[n - 1] ?? n}`
+  const label = chapter.side ? 'Побічна стежка' : chapter.shelf ?? `Глава ${ORDINALS[n - 1] ?? n}`
 
   // памʼятаємо, де зупинилась
   useEffect(() => {
@@ -246,7 +247,8 @@ export default function Reader({ storyId, chapter, state, patch, onExit, onFinal
             ←
           </button>
           <p className="flex-1 truncate text-center text-[0.7rem] tracking-[0.24em] uppercase">
-            {label}
+            {/* у казки з полиці та сама назва стоїть над заголовком першої сторінки, двічі не пишемо */}
+            {chapter.shelf && page === 0 && !showChoice ? '' : label}
           </p>
           <p className="w-10 text-right text-xs tabular-nums">
             {page + 1}/{total}
@@ -305,6 +307,12 @@ export default function Reader({ storyId, chapter, state, patch, onExit, onFinal
                 onDrink={(id) => patch((s) => ({ bag: add(s.bag, id, -1) }))}
                 onWin={(fight) => patch((s) => (s.won[fight.id] ? {} : { won: { ...s.won, [fight.id]: true }, bag: fight.drop.reduce((bag, d) => add(bag, d.item, d.n), s.bag) }))} />
               if (b.t === 'riddle') return <Riddle key={`riddle-${b.id}`} riddle={b} solved={Boolean(state.won[b.id])} onSolve={(riddle) => patch((s) => (s.won[riddle.id] ? {} : { won: { ...s.won, [riddle.id]: true } }))} />
+              if (b.t === 'gifts') return <Gifts key={`gifts-${b.id}`} gifts={b} taken={state.taken} onTake={(gifts, index) => patch((s) => {
+                const taken = { ...s.taken, [`${gifts.id}:${index}`]: true }
+                // останній подарунок відкриває сторінку далі
+                const all = gifts.things.every((_, i) => taken[`${gifts.id}:${i}`])
+                return { taken, ...(all ? { won: { ...s.won, [gifts.id]: true } } : {}) }
+              })} />
               if (b.t === 'picked') return <Picked key={`picked-${b.id}`} id={b.id} label={b.label} />
               const first = firstPara
               firstPara = false

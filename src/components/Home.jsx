@@ -43,7 +43,9 @@ function StoryPage({ story, data, chapters, state, unlock, open, reset, showRese
 }
 
 export default function Home({ vault, chapters, state, unlock, open, reset, camp, current, trailCompletion }) {
+  // назва прихованої історії приходить із її першої глави
   const stories = STORIES.filter((s) => s.sealed || (vault.stories[s.id] && (!s.hidden || Object.keys(chapters[s.id] ?? {}).length > 0)))
+    .map((s) => ({ ...s, title: s.title ?? chapters[s.id]?.[1]?.shelf ?? '' }))
   const [active, setActive] = useState(current ?? stories[0]?.id)
   useEffect(() => { if (current) setActive(current) }, [current])
   const story = stories.find((s) => s.id === active) ?? stories[0]

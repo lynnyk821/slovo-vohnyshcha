@@ -30,7 +30,8 @@ export default function Trail({ storyId, count, chapters, previews = [], trail =
   // Стежка нерівна: відстань до глави (gap, у кроках) і висота (y, 0 вгорі … 1 внизу)
   // беруться з опису історії. Без опису глави йдуть рівним зигзагом.
   let reach = 95 - STRIDE
-  const nodes = Array.from({ length: count + 1 }, (_, index) => {
+  // фінальна глава є лише там, де кодів більше одного (так само рахує scripts/encrypt.mjs)
+  const nodes = Array.from({ length: count > 1 ? count + 1 : count }, (_, index) => {
     const spot = trail[index] ?? {}
     reach += STRIDE * (index ? Math.max(0.85, spot.gap ?? 1) : 1)
     return { n: index + 1, x: reach, y: high + (low - high) * Math.max(0, Math.min(1, spot.y ?? index % 2)) }
@@ -139,7 +140,7 @@ export default function Trail({ storyId, count, chapters, previews = [], trail =
               const cover = chapter?.cover && chapter.images?.[chapter.cover.id]
               const image = cover || previews[n - 1]
               const done = Boolean(state.done[`${storyId}:${n}`])
-              const final = n === count + 1
+              const final = count > 1 && n === count + 1
               const label = chapter ? tidy(chapter.title) : final ? 'Фінал' : `Глава ${roman(n)}`
               // усі глави відкрито, а фінал ще під печаткою: його відкриває автор, коли настане час
               const waiting = final && !chapter && sealed && nodes.slice(0, -1).every((other) => chapters[other.n])

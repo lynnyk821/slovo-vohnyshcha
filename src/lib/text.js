@@ -42,8 +42,8 @@ export function unfold(blocks, choices, won = {}) {
   for (const b of blocks) {
     if (b.t === 'p' || b.t === 'scene' || b.t === 'loot') {
       out.push(b)
-    } else if (b.t === 'fight' || b.t === 'riddle') {
-      // бій чи загадка зупиняють сторінку, поки їх не подолано
+    } else if (b.t === 'fight' || b.t === 'riddle' || b.t === 'gifts') {
+      // бій, загадка чи неприйняті подарунки зупиняють сторінку, поки їх не подолано
       out.push(b)
       if (!won[b.id]) return { items: out, pending: false, blocked: true }
     } else if (b.t === 'if') {

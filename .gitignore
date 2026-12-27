@@ -9,6 +9,7 @@ src/assets/music/local/*
 !src/assets/music/local/README.md
 # скіли для роботи над текстом лишаються тільки на цьому комп’ютері
 .claude/skills/
+.agents/skills/
 
 # ключі API (Gemini тощо)
 .env

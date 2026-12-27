@@ -123,7 +123,10 @@ export default function App() {
         const known = Boolean(stateRef.current.keys[id])
         const res = await openAll({ ...stateRef.current.keys, [id]: toB64(key) })
         setChapters(res.chapters)
-        setState((s) => ({ ...s, keys: res.keys }))
+        // Глава відкрита вперше: закладка й позначка «прочитано» могли лишитись від старого ключа
+        // (наприклад, після зміни кодів), тож починаємо її з першої сторінки.
+        const fresh = (obj) => (known ? obj : Object.fromEntries(Object.entries(obj ?? {}).filter(([k]) => k !== id)))
+        setState((s) => ({ ...s, keys: res.keys, pos: fresh(s.pos), done: fresh(s.done) }))
         return { status: known ? 'known' : 'ok', sid, number: Number(n) }
       }
     }
@@ -147,7 +150,7 @@ export default function App() {
   chaptersRef.current = chapters
   const reset = useCallback((sid) => {
     const own = (key) => key.startsWith(`${sid}:`)
-    const ids = { choice: new Set(), loot: new Set(), fight: new Set(), riddle: new Set() }
+    const ids = { choice: new Set(), loot: new Set(), fight: new Set(), riddle: new Set(), gifts: new Set() }
     const walk = (blocks) => blocks.forEach((b) => {
       if (ids[b.t]) ids[b.t].add(b.id)
       if (b.t === 'choice') b.options.forEach((o) => walk(o.blocks))
@@ -164,8 +167,8 @@ export default function App() {
         ...s, keys, lastRead,
         pos: drop(s.pos, own), done: drop(s.done, own),
         choices: drop(s.choices, (k) => ids.choice.has(k)),
-        taken: drop(s.taken, (k) => ids.loot.has(k.slice(0, k.lastIndexOf(':')))),
-        won: drop(s.won, (k) => ids.fight.has(k) || ids.riddle.has(k)),
+        taken: drop(s.taken, (k) => ids.loot.has(k.slice(0, k.lastIndexOf(':'))) || ids.gifts.has(k.slice(0, k.lastIndexOf(':')))),
+        won: drop(s.won, (k) => ids.fight.has(k) || ids.riddle.has(k) || ids.gifts.has(k)),
         // торба поки одна на всі історії; порожніє, коли не лишилось жодної відкритої
         bag: Object.keys(keys).length ? s.bag : {},
       }
